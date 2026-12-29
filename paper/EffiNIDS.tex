@@ -1,9 +1,8 @@
-\documentclass[conference]{IEEEtran}
+\documentclass[conference,a4paper]{IEEEtran}
 \IEEEoverridecommandlockouts
 
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{algorithmic}
 \usepackage{graphicx}
 \usepackage{textcomp}
 \usepackage{xcolor}
@@ -11,356 +10,310 @@
 \usepackage{microtype}
 \usepackage{url}
 
+\setlength{\textfloatsep}{5.5pt plus 1pt minus 2pt}
+\setlength{\dbltextfloatsep}{6.5pt plus 1pt minus 2pt}
+\setlength{\intextsep}{5.5pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt plus 1pt minus 1pt}
+
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
+% Insert official ICEEICT 2027 IEEE copyright clearance code when issued:
+% \IEEEpubid{\makebox[\columnwidth]{979-8-3503-XXXX-X/27/\$31.00~\copyright2027 IEEE \hfill}\hspace{\columnsep}\makebox[\columnwidth]{ }}
+
 \begin{document}
 
-\title{EffiNIDS: A Computation-Aware Feature Selection Approach for High-Performance Network Intrusion Detection Systems}
+\title{EffiNIDS: A Computation-Aware Evaluation of Feature Selection for Network Intrusion Detection}
 
+% Camera-ready author block (re-comment if submitting to a double-blind revision round)
 \author{
 \IEEEauthorblockN{Sayeed Ibne Saif\IEEEauthorrefmark{1}, Nazia Sultana Plabon\IEEEauthorrefmark{2}, Md. Azmayen\IEEEauthorrefmark{1}, and Nusrath Saqi\IEEEauthorrefmark{1}}
 \IEEEauthorblockA{\IEEEauthorrefmark{1}\textit{Department of Computer Science and Engineering, Premier University, Chattogram-4000, Bangladesh}}
 \IEEEauthorblockA{\IEEEauthorrefmark{2}\textit{Department of Electrical and Electronic Engineering, Premier University, Chattogram-4000, Bangladesh}}
-\IEEEauthorblockA{Email: \IEEEauthorrefmark{1}sayeedibnesaif123@gmail.com, \IEEEauthorrefmark{2}naziasultanaplabon@gmail.com, \\
-\IEEEauthorrefmark{1}mdazmayen@outlook.com, \IEEEauthorrefmark{1}nusrathsaqi@gmail.com}
+\IEEEauthorblockA{Email: \IEEEauthorrefmark{1}\{sayeedibnesaif123, nusrathsaqi\}@gmail.com, \IEEEauthorrefmark{1}mdazmayen@outlook.com, \IEEEauthorrefmark{2}naziasultanaplabon@gmail.com}
+\thanks{Corresponding author: S.~I.~Saif (sayeedibnesaif123@gmail.com).}
 }
 
 \maketitle
 
 \begin{abstract}
-Machine learning-based Network Intrusion Detection Systems (NIDS) must process high-volume network traffic in near real time. Yet raw traffic flows produce dozens of statistical and protocol attributes. High input dimensionality increases both model training time and per-packet classification latency, creating bottlenecks for resource-constrained edge routers and security appliances. This paper presents EffiNIDS, an empirical evaluation framework investigating whether feature reduction can reduce computational costs while preserving attack detection accuracy. Using the UNSW-NB15 benchmark dataset (257,673 records), we evaluate two feature selection paradigms: Mutual Information (a filter method) and Random Forest impurity importance (an embedded method). Both techniques reduce the 194 one-hot encoded features by 50\% down to 97 features. Experimental results demonstrate that a 50\% feature cut produces no loss in detection efficacy: test accuracy remains 87.19\% (compared to 87.09\% baseline), attack F1-score reaches 89.45\% (versus 89.38\% baseline), and inference latency drops by up to 15.0\%. In addition, a diagnostic pattern analysis reveals that 89.6\% of test records contain feature patterns never encountered during training, where the feature-reduced models maintain an 88.20\% attack F1-score (and 88.12\% for the baseline). We also identify 526 test records with conflicting labels for identical feature vectors, explaining a source of unavoidable test error within the UNSW-NB15 benchmark.
+Machine learning-based Network Intrusion Detection Systems (NIDS) face strict latency budgets, yet one-hot encoding (OHE) of categorical flow fields inflates dimensionality and sparse-matrix overhead. EffiNIDS evaluates Mutual Information (MI) and Random Forest Mean Decrease in Impurity (RF-MDI) feature selection on official UNSW-NB15 splits (175,341 training; 82,332 test records) across five seeds with exact McNemar and Two One-Sided Tests (TOST, benchmark-specific $\pm 0.25$ pp accuracy margin). We separate confirmatory protocols—a priori post-OHE $50\%$ cuts ($194 \to 97$) and nested training-CV pre-OHE selection—from exploratory test-sweep frontiers ($k \in [5,194]$; $r \in [5,42]$), benchmarking coupled single-call (\texttt{Prep} $+$ \texttt{Pure} $=$ \texttt{E2E}) latency over 30 interleaved rounds from $B=1$ to $B=82{,}332$. Post-OHE halving passes accuracy TOST ($87.13\%$--$87.16\%$ vs.\ $87.06\%$) yet retains all 42 raw fields with no sparse speedup ($+2.6\%$ to $+4.7\%$ full-batch; zero online gain). Nested training CV selects $r=42$ unconstrained, $r=30$ within $0.50$ pp of CV max ($87.02\%$ test accuracy, $0.9792$ AUC, passing TOST), and $r=20$ when constrained to dense \texttt{proto}-free features ($86.56\%$). On the exploratory frontier, five raw MI predictors drop 37/42 raw fields, cut E2E latency by $21.5\%$ at $B=1$ ($-14.9\%$ vs.\ dense) and $68.6\%$ at $B=82{,}332$ ($-71.9\%$ vs.\ dense), and attain $87.92\%$ accuracy ($23.01\%$ FPR) while trading recall ($96.84\%$ vs.\ $98.58\%$) and ROC-AUC ($0.9705$ vs.\ $0.9791$). An exact-pattern audit isolates 73,791 unmatched and 526 conflicting-label test records.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Network intrusion detection, feature selection, Random Forest, UNSW-NB15, computational efficiency, pattern consistency.
+Network intrusion detection, feature selection, Random Forest, UNSW-NB15, online inference latency, pattern consistency.
 \end{IEEEkeywords}
 
 \section{Introduction}
-Modern computer networks face continuous, sophisticated cyber attacks, including distributed denial-of-service (DoS), remote exploits, fuzzing probes, and stealthy reconnaissance scans \cite{moustafa2015unsw}. Network Intrusion Detection Systems (NIDS) serve as a primary line of defense by inspecting network packets and connection flows to distinguish benign traffic from malicious activity \cite{ahmad2021network}. To keep pace with novel attack vectors, security teams increasingly rely on machine learning models capable of identifying behavioral traffic anomalies without manual signature authoring \cite{thakkar2022review}.
+Modern networks face denial-of-service (DoS), remote exploits, fuzzing, and reconnaissance attacks \cite{moustafa2015unsw}. Machine-learning Network Intrusion Detection Systems (NIDS) analyze flow records to complement signature-based defenses \cite{ahmad2021network,thakkar2022review}. Flow records combine numerical statistics (duration, byte counts, packet timing, TCP fields) with nominal categoricals such as protocol, service, and state \cite{moustafa2016evaluation}, which one-hot encoding (OHE) expands into high-dimensional sparse indicator matrices.
 
-In practical deployments, operational networks impose strict timing budgets on flow inspection \cite{sarhan2022towards}. Raw network flow extractors capture dozens of attributes per connection, ranging from connection duration and byte counts to TCP window advertisements and inter-arrival jitter \cite{moustafa2016evaluation}. When categorical attributes such as protocols and connection states are one-hot encoded, the input feature space expands rapidly. Passing hundreds of features to an ensemble model increases memory consumption, slows down real-time packet classification, and wastes CPU cycles on uninformative or redundant inputs \cite{janarthanan2017feature}.
+Although feature selection is widely applied in NIDS \cite{guyon2003introduction}, standard evaluations prioritize aggregate accuracy while overlooking three computation-aware questions \cite{kasongo2020performance}. First, dropping encoded columns \emph{after} OHE fails to eliminate raw flow fields or categorical encoding overhead whenever indicators from each raw field survive. Second, speedups from few sequential full-batch runs can reflect OS scheduling variance, and batch-amortized timings mask single-record ($B=1$) and micro-batch latency in online detection. Third, small single-seed accuracy shifts can fall within sampling noise and require multi-seed replication with paired significance and equivalence testing \cite{mcnemar1947note,dietterich1998approximate,schuirmann1987comparison}.
 
-A common response in the literature is feature selection \cite{guyon2003introduction}. Yet existing NIDS papers typically focus on classification accuracy while overlooking the end-to-end computational budget \cite{kasongo2020performance}. A feature selection method that saves 5\% in inference time is counterproductive if selecting those features requires hours of compute time. Conversely, an upfront selection step that requires modest training overhead can yield compound latency savings when deployed over billions of production packets.
+This paper presents \textbf{EffiNIDS}, a leakage-controlled evaluation of Mutual Information (MI, filter) and Random Forest Mean Decrease in Impurity (RF-MDI, embedded) selection on UNSW-NB15. We separate confirmatory protocols ($k=97$ cuts and nested training-only CV) from exploratory post-OHE ($k \in [5,194]$) and pre-OHE ($r \in [5,42]$) sweeps, tracking active raw fields, training costs, sparse-vs.-dense matrix effects, and coupled 30-round latency. Timings cover tabular preprocessing and RF inference (excluding packet capture and flow export), though dropping raw fields reduces downstream exporter requirements.
 
-This paper addresses that trade-off through \textbf{EffiNIDS}, an experimental framework that evaluates feature reduction, detection performance, and computational overhead under identical pipeline conditions. Using the official UNSW-NB15 training and test partitions, we compare a full-feature baseline against two selection strategies: Mutual Information (MI), a model-agnostic filter method, and Random Forest (RF) Mean Decrease in Impurity (MDI), an embedded method. Each approach discards exactly 50\% of the encoded features (retaining 97 out of 194).
-
-Beyond standard metric comparisons, this study investigates model behavior under two practical conditions. First, we examine model generalization across connection patterns never encountered during training. Second, we audit the dataset for identical flow patterns that carry contradictory ground-truth labels.
-
-The primary contributions of this work are:
+Our contributions are:
 \begin{enumerate}
-    \item We benchmark filter-based (MI) and embedded (RF importance) feature selection on the UNSW-NB15 dataset under strict data leakage controls, where all preprocessing and selection steps fit exclusively on training data.
-    \item We quantify the computational asymmetry between training overhead and inference speedup, showing that a 50\% feature cut reduces test inference latency by up to 15.0\% with negligible impact on model accuracy (87.19\% vs. 87.09\%).
-    \item An empirical generalization assessment across 73,791 unseen flow patterns (89.6\% of test traffic) demonstrates that the compact models sustain an 88.20\% attack F1-score without memorization reliance.
-    \item A diagnostic consistency audit identifies and quantifies 526 contradictory records in UNSW-NB15 where identical flow features map to opposite labels, isolating an intrinsic data noise source that caps achievable test accuracy.
+    \item Five-seed, leakage-controlled MI vs.\ RF-MDI evaluation with exact McNemar and study-defined $\pm 0.25$ pp accuracy TOST checks against baseline and random controls.
+    \item Separation of confirmatory nested training-CV selection ($r^* \in \{20, 30, 35, 42\}$) from exploratory sweeps ($k=5$--$194$; $r=5$--$42$), exposing the post-OHE pruning pitfall and sparse-to-dense cliff.
+    \item Coupled single-call (\texttt{Prep} $+$ \texttt{Pure} $=$ \texttt{E2E}) 30-round interleaved latency profiling across $B \in [1, 82{,}332]$ under 1- and 12-thread serving with dense controls.
+    \item Exact-pattern overlap and conflict auditing into seen-consistent (8,015), seen-conflicting (526), and unmatched (73,791) strata.
 \end{enumerate}
 
-The remainder of this paper is structured as follows. Section II reviews related work. Section III presents the dataset, feature selection algorithms, and experimental pipeline. Section IV analyzes detection accuracy, computational costs, feature rankings, and pattern consistency. Section V discusses practical implications and limitations. Section VI concludes the paper.
-
 \begin{figure*}[t]
-\centerline{\includegraphics[width=0.92\textwidth]{figures/pipeline.pdf}}
-\caption{The EffiNIDS experimental workflow. Preprocessing transformations and feature selectors are fitted exclusively on the 175,341 training records. The 82,332 test records are evaluated without modification.}
+\centerline{\includegraphics[width=0.72\textwidth]{figures/pipeline.pdf}}
+\caption{EffiNIDS computation-aware workflow. Track A applies post-OHE column selection across 194 sparse indicators; Track B selects among the 42 raw predictors before encoding, eliminating unused raw fields and categorical encoders. All preprocessing and selection steps fit on the 175,341 training records only.}
 \label{fig:pipeline}
 \end{figure*}
 
 \section{Related Work}
+NIDS benchmarks progressed from KDD Cup 99 and NSL-KDD to datasets covering modern attacks \cite{sharafaldin2018toward}, with classical and deep learners widely compared \cite{ahmad2021network}. Among tabular learners, Random Forest \cite{breiman2001random} remains competitive: Belouch et al.\ \cite{belouch2018performance} reported strong Spark F1-scores, and Al-Zewairi et al.\ \cite{alzewairi2017experimental} showed neural networks require heavy regularization to match trees on UNSW-NB15.
 
-\subsection{Machine Learning in Network Intrusion Detection}
-Machine learning approaches for NIDS have progressed from legacy benchmarks such as KDD Cup 99 and NSL-KDD to modern datasets that reflect realistic protocol distributions and contemporary attack families \cite{sharafaldin2018toward}. Classifiers such as Naive Bayes, Support Vector Machines (SVM), Decision Trees, and Artificial Neural Networks (ANN) have been extensively benchmarked \cite{ahmad2021network}. 
-
-Among classical algorithms, Random Forest \cite{breiman2001random} has emerged as an effective choice for tabular network flow data. Belouch et al. \cite{belouch2018performance} evaluated Random Forest against alternative classifiers on Apache Spark and observed superior F1-scores and resilience against overfitting. Similarly, Al-Zewairi et al. \cite{alzewairi2017experimental} evaluated multi-layer perceptrons on UNSW-NB15, finding that deep architectures require careful regularization to match tree-based ensembles on tabular network flows.
-
-\subsection{Feature Selection in NIDS}
-Feature selection techniques are categorized into filter, wrapper, and embedded methods \cite{guyon2003introduction}. Filter methods evaluate individual feature relevance using statistical properties independent of the downstream classifier. Ambusaidi et al. \cite{ambusaidi2016building} proposed a mutual information-based feature selection algorithm (FMIFS) that removed redundant attributes before training an LS-SVM classifier, achieving high accuracy with reduced input dimensions.
-
-Wrapper methods rely on classifier feedback to iteratively select optimal feature subsets. While wrappers often find compact subsets with high accuracy, their iterative nature demands high computational cost, making them impractical for large-scale datasets \cite{kasongo2020performance}. Embedded methods, such as tree-based impurity rankings and L1 regularization, integrate feature selection directly into model training. Kasongo and Sun \cite{kasongo2020performance} applied XGBoost-based feature selection to UNSW-NB15, demonstrating that reducing features from 42 to 19 improved Decision Tree accuracy from 85.56\% to 88.13\%.
-
-\subsection{Studies on the UNSW-NB15 Benchmark}
-Introduced by Moustafa and Slay in 2015 \cite{moustafa2015unsw}, the UNSW-NB15 dataset was generated with the IXIA PerfectStorm tool to address shortcomings of older benchmarks. The authors evaluated standard classifiers, reporting baseline accuracies between 75\% and 85\% \cite{moustafa2016evaluation}. Janarthanan and Zargari \cite{janarthanan2017feature} applied Information Gain and Correlation-based Feature Selection (CFS) to UNSW-NB15, showing that subset selection reduced processing time while retaining predictive accuracy. Kumar et al. \cite{kumar2020integrated} developed an integrated rule-based framework combining feature clustering with ensemble classifiers.
-
-Despite these studies, two gaps remain. First, most published evaluations do not measure the time required to perform feature selection alongside final training and test inference times. Second, standard evaluations report aggregate test metrics without examining whether the test partition contains flow patterns identical to the training set or flows with contradictory labels. EffiNIDS addresses both aspects directly.
+Feature selectors span filter, wrapper, and embedded methods \cite{guyon2003introduction}: filters like FMIFS \cite{ambusaidi2016building} score features independently via MI; wrappers scale poorly to large flow tables \cite{kasongo2020performance}; embedded tree methods rank features during training, as in Kasongo and Sun \cite{kasongo2020performance} (19/42 XGBoost features raising DT accuracy from $85.56\%$ to $88.13\%$). On UNSW-NB15 \cite{moustafa2015unsw,moustafa2016evaluation}, Janarthanan and Zargari \cite{janarthanan2017feature} evaluated CFS+RF and Kumar et al.\ \cite{kumar2020integrated} combined feature clustering with rule ensembles. Yet prior studies rarely distinguish post-OHE cuts from raw-field removal, separate training-CV selection from test sweeps, measure coupled online latency variance, or audit exact train--test label conflicts.
 
 \section{Methodology}
-As illustrated in Fig.~\ref{fig:pipeline}, the EffiNIDS experimental pipeline strictly separates training and testing phases to ensure realistic, leakage-free evaluation.
+Fig.~\ref{fig:pipeline} outlines the two-track EffiNIDS pipeline. Every transformer and selector fits strictly on the training partition.
 
-\subsection{Dataset and Preprocessing}
-We use the official training and testing sets of the UNSW-NB15 dataset \cite{moustafa2015unsw}:
-\begin{itemize}
-    \item \textbf{Training set:} 175,341 records (56,000 normal, 119,341 attack).
-    \item \textbf{Testing set:} 82,332 records (37,000 normal, 45,332 attack).
-\end{itemize}
-Each record contains 45 attributes. To ensure valid evaluation and avoid target leakage:
-\begin{enumerate}
-    \item The record identifier (\texttt{id}) was removed because it contains arbitrary row ordering without predictive value.
-    \item The multiclass category attribute (\texttt{attack\_cat}) was removed from the predictor set. Retaining attack category descriptions during binary classification introduces target leakage.
-\end{enumerate}
-This leaves 42 input predictors: 39 continuous and discrete numerical features and 3 nominal categorical features (\texttt{proto}, \texttt{service}, and \texttt{state}).
+\subsection{Dataset and Leakage-Controlled Preprocessing}
+We use the official UNSW-NB15 partitions \cite{moustafa2015unsw}: 175,341 training records (56,000 normal; 119,341 attack) and 82,332 test records (37,000 normal; 45,332 attack). From 45 columns, \texttt{label} is the binary target (Attack = 1), while \texttt{id} and \texttt{attack\_cat} (a multiclass target causing leakage) are excluded, leaving 42 raw predictors: 39 numerical fields and 3 nominal categoricals (\texttt{proto}, \texttt{service}, \texttt{state}).
 
-The three categorical features were transformed using one-hot encoding via scikit-learn's \texttt{OneHotEncoder(handle\_unknown="ignore")}. The transformation expanded the 3 categorical attributes into 155 binary indicator columns (133 protocols, 13 services, and 9 connection states), while the 39 numerical features passed through unchanged. This yielded a total of \textbf{194 encoded input features}. All transformers were fitted exclusively on the training partition.
+Categorical fields are one-hot encoded using scikit-learn's \texttt{OneHotEncoder} (ignoring unseen test categories) inside a \texttt{ColumnTransformer}. Fitted on training data, full OHE produces 155 indicators (133 \texttt{proto}, 13 \texttt{service}, 9 \texttt{state}) plus 39 unchanged numericals, totaling 194 encoded features in a sparse Compressed Sparse Row (CSR) matrix (sparsity $>0.3$). Dropping \texttt{proto} prior to encoding (Track B) yields a compact dense array. To isolate sparse-container overhead from feature removal, we also benchmark dense 194- and 97-feature controls (\texttt{sparse\_output=False}).
 
-\subsection{Feature Selection Strategies}
-We evaluate two selection techniques against the full 194-feature baseline:
-
-\subsubsection{Mutual Information (MI) Selection}
-Mutual Information quantifies the reduction in uncertainty about the binary class label $Y$ given knowledge of feature $X$, as defined in \eqref{eq:mi}:
+\subsection{Post-OHE vs.\ Pre-OHE Selection and Confirmatory CV}
+\subsubsection{Track A (Post-OHE Encoded Selection)}
+MI scores each encoded column $X_j$ against binary target $Y$ via
 \begin{equation}
-I(X; Y) = \sum_{x \in \mathcal{X}} \sum_{y \in \mathcal{Y}} p(x, y) \log \frac{p(x, y)}{p(x)p(y)}
+I(X_j; Y) = \sum_{y \in \{0,1\}} \int p(x, y) \log \!\left(\frac{p(x, y)}{p(x)p(y)}\right) d\mu_j(x),
 \label{eq:mi}
 \end{equation}
-For continuous numerical features, we estimate MI using non-parametric $k$-nearest neighbors entropy estimators based on the Kraskov-St\"ogbauer-Grassberger approach \cite{kraskov2004estimating}. Each of the 194 encoded features receives an individual MI score. The top 97 features (50\% cut) with the highest mutual information are retained. MI selection operates as a univariate filter: it requires no iterative tree fitting.
-
-\subsubsection{Random Forest Impurity Importance Selection}
-The embedded selection method uses Mean Decrease in Impurity (MDI). An initial Random Forest model with 200 trees is trained on all 194 features. For each feature $X_j$, its importance score $Imp(X_j)$ is computed as the total normalized reduction in Gini impurity brought by that feature across all split nodes in all trees, as formulated in \eqref{eq:mdi}:
+using discrete empirical probabilities for the 155 indicators and the Kraskov--St\"ogbauer--Grassberger $k$-NN estimator ($k_{\text{nn}}=3$) \cite{kraskov2004estimating} for numerical features. RF-MDI fits an initial 200-tree RF on all 194 columns and scores each feature by average weighted Gini decrease across trees $t=1,\dots,T$:
 \begin{equation}
-Imp(X_j) = \frac{1}{N_T} \sum_{T} \sum_{\substack{t \in T \\ v(s_t) = X_j}} p(t) \Delta i(s_t, t)
+\begin{aligned}
+\mathrm{MDI}(X_j) &= \frac{1}{T}\sum_{t=1}^{T}\sum_{\substack{v \in \mathcal{V}_t \\ f_t(v)=j}} \frac{n_{t,v}}{N_t}\Bigl[G(v) \\
+&\quad - \frac{n_{t,v_L}}{n_{t,v}}G(v_L) - \frac{n_{t,v_R}}{n_{t,v}}G(v_R)\Bigr],
+\end{aligned}
 \label{eq:mdi}
 \end{equation}
-where $N_T$ is the number of trees, $p(t)$ is the proportion of samples reaching node $t$, and $\Delta i(s_t, t)$ is the impurity decrease produced by split $s_t$. All 194 features are ranked by MDI, and the top 97 features are selected. A second, final Random Forest is then trained exclusively on those selected 97 columns.
+where $\mathcal{V}_t$ is tree $t$'s split-node set, $f_t(v)$ the split feature, $n_{t,v}$ ($N_t$) samples reaching node $v$ (root), $v_L, v_R$ child nodes, and $G(\cdot)$ Gini impurity. We evaluate the pre-specified confirmatory $50\%$ cut ($k=97$) and sweep $k \in \{5, 10, 15, 20, 30, 39, 60, 97, 194\}$ for MI, RF-MDI, and a \emph{Random Control}, counting active raw fields $r(k) \le 42$.
 
-\subsection{Classifier Configuration}
-All configurations employ the same core classifier: a Random Forest with 200 estimators, tree split criterion based on Gini impurity, maximum features per split set to $\sqrt{p}$ (where $p$ is the number of active features), and a fixed random seed (\texttt{random\_state=42}). Computations ran in parallel using all available CPU threads (\texttt{n\_jobs=-1}).
+\subsubsection{Track B (Pre-OHE Raw-Field Selection)}
+To remove raw predictors before encoding, we rank the 42 raw fields directly: \emph{Direct Raw MI} applies \eqref{eq:mi} with training ordinal-coded categoricals marked discrete, and \emph{Grouped RF-MDI} sums indicator importances from \eqref{eq:mdi} per raw categorical field. We strictly separate two evaluation modes: (i) \textbf{Confirmatory training-CV selection}, using nested 3-fold stratified CV inside the training partition—re-estimating Direct Raw MI strictly inside each fold—over $r \in \{5, 10, 15, 20, 25, 30, 35, 42\}$ under pre-specified selection rules (unconstrained CV max, best reduced $r<42$, smallest $r$ within $0.50$ pp of CV max, and best \texttt{proto}-free dense subset), then evaluating selected $r^*$ independently across five seeds on the test set; and (ii) \textbf{Exploratory test-sweep frontier analysis} over the same $r$ grid, where compact points ($r=5, 10, 20$) illustrate downstream accuracy--latency trade-offs rather than objectively optimal CV hyperparameters.
 
-\subsection{Evaluation Metrics and Execution Environment}
-Model quality was assessed using standard binary classification metrics:
-\begin{align}
-\text{Accuracy} &= \frac{TP + TN}{TP + TN + FP + FN} \\
-\text{Attack Recall} &= \frac{TP}{TP + FN} \\
-\text{Precision} &= \frac{TP}{TP + FP} \\
-\text{Attack F1} &= \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}} \\
-\text{False Positive Rate (FPR)} &= \frac{FP}{FP + TN}
-\end{align}
-where $TP$, $TN$, $FP$, and $FN$ represent true positives, true negatives, false positives, and false negatives, with Attack designated as the positive class ($1$).
+\subsection{Classifier, Statistical Testing, and Latency Protocol}
+All final classifiers use Random Forest (200 trees, Gini, $\texttt{max\_features}=\sqrt{p}$ for $p$ active features) across five seeds (\{42, 123, 456, 789, 2024\}); ranking forests in RF-MDI are separate from final forests. We report accuracy, attack recall, attack $F_1$, FPR, and ROC-AUC, and run per-seed exact two-sided McNemar tests \cite{mcnemar1947note,dietterich1998approximate}, paired across-seed $t$-tests, and Two One-Sided Tests (TOST) \cite{schuirmann1987comparison} using a \emph{study-defined, benchmark-specific} accuracy margin of $\pm 0.25$ pp—anchored at $\approx 2.1\times$ the UNSW-NB15 test-set binomial SE ($\sqrt{\hat{p}(1-\hat{p})/N}=0.117$ pp at $N=82{,}332$). This margin is not a universally established practical NIDS threshold, and passing accuracy TOST bounds aggregate accuracy on this split only—not equivalence across recall, FPR, or ROC-AUC. Because across-seed TOST ($\text{df}=4$) reflects random-seed variance (with low small-sample normality power) whereas per-seed paired TOST captures test-set sampling variance, we report both.
 
-Computational efficiency was evaluated across two dimensions:
-\begin{itemize}
-    \item \textbf{Training and Selection Time:} The total wall-clock seconds required to perform feature ranking, feature subset extraction, and final model fitting.
-    \item \textbf{Inference Latency:} The median wall-clock time across three full test runs over all 82,332 records, normalized to milliseconds per connection record.
-\end{itemize}
-All experiments ran on a 64-bit Windows 11 host equipped with an AMD Ryzen 5 5600G processor (6 cores, 12 threads @ 3.90 GHz) and 16 GB of DDR4 RAM.
+Experiments ran on Windows 11 (AMD Ryzen 5 5600G, 6 cores/12 threads at 3.90 GHz, 16 GB DDR4). Model-building cost decomposes into preprocessing, selection, and RF fit across five seeds. To eliminate OS drift and stage-block mismatches, latency across nine configurations (seven sparse/pre-OHE models plus dense 194- and 97-feature controls) is timed over \textbf{30 post-warmup randomized interleaved rounds} via \textbf{coupled single-call timestamps} ($t_0 \le t_1 \le t_2$: \texttt{Prep} $= t_1-t_0$, \texttt{Pure} $= t_2-t_1$, \texttt{E2E} $\equiv \texttt{Prep}+\texttt{Pure} \ge \texttt{Pure}$, zero inversions across 2,970 runs) for 1-thread ($B \in \{1, 16, 64, 256, 1024\}$) and 12-thread ($B \in \{1, 16, 64, 256, 1024, 82{,}332\}$) serving with paired $t$-tests against sparse and dense baselines.
 
 \section{Results and Analysis}
 
-\subsection{Detection Performance Comparison}
-Table~\ref{tab:performance} summarizes classification performance across the 82,332 test records. Figure~\ref{fig:comparison_bar} visualizes the key metrics, and Fig.~\ref{fig:confusion_matrix} displays the corresponding confusion matrices.
+\subsection{Confirmatory vs.\ Exploratory Multi-Seed Performance}
+Table~\ref{tab:multiseed} separates confirmatory evaluations (a priori $k=97$ and nested training-CV selections) from exploratory test-sweep frontier models (seed-42 alone gives $87.09\%$ for Baseline and $87.93\%$ for Raw-MI-5; five-seed means are $87.06\%$ and $87.92\%$).
 
-\begin{table}[htbp]
-\caption{Classification Performance on the UNSW-NB15 Test Set (82,332 Records)}
+\begin{table}[t]
+\caption{Five-Seed Performance and Paired Equivalence Tests on the UNSW-NB15 Test Set (82,332 Records)}
+\vspace{-2mm}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{2.3pt}%
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Model (Raw/Enc)} & \textbf{Acc (\%)} & \textbf{Rec (\%)} & \textbf{F1 (\%)} & \textbf{FPR (\%)} & \textbf{AUC} & \textbf{$\Delta$Acc} & \textbf{McN$^\dagger$} & \textbf{TOST$^\ddagger$} \\
+\midrule
+\multicolumn{9}{l}{\textit{Confirmatory — A Priori Post-OHE (k = 97)}} \\
+Baseline (42/194) & 87.06$\pm$0.05 & 98.58 & 89.35$\pm$0.04 & 27.05$\pm$0.07 & 0.9791 & --- & --- & --- \\
+MI-97 (42/97) & 87.13$\pm$0.03 & 98.58 & 89.40$\pm$0.02 & 26.89$\pm$0.08 & 0.9793 & +0.07 & 2/5 & \textbf{0.0030} \\
+RF-MDI-97 (42/97) & 87.16$\pm$0.03 & 98.58 & 89.42$\pm$0.02 & 26.83$\pm$0.10 & 0.9793 & +0.10* & 3/5 & \textbf{0.0008} \\
+\midrule
+\multicolumn{9}{l}{\textit{Confirmatory — Nested Training-CV Pre-OHE Selection}} \\
+Raw-MI-35 (CV Red., 35/175) & 86.77$\pm$0.05 & 98.58 & 89.14$\pm$0.03 & 27.70$\pm$0.12 & 0.9773 & $-$0.29* & 5/5 & 0.940 \\
+Raw-MI-30 (CV 0.5pp, 30/170) & 87.02$\pm$0.05 & 98.64 & 89.33$\pm$0.04 & 27.21$\pm$0.12 & 0.9792 & $-$0.04 & 1/5 & \textbf{0.0009} \\
+Raw-MI-20 (CV Dense, 20/20) & 86.56$\pm$0.03 & 97.35 & 88.86$\pm$0.02 & 26.66$\pm$0.08 & 0.9739 & $-$0.50* & 5/5 & 0.999 \\
+\midrule
+\multicolumn{9}{l}{\textit{Exploratory — Test-Sweep Compact Frontier}} \\
+Raw-RF-20 (20/28) & 86.93$\pm$0.35 & 97.84 & 89.18$\pm$0.32 & 26.43$\pm$0.13 & 0.9702 & $-$0.13 & 1/5 & 0.215 \\
+Raw-MI-10 (10/10) & 87.14$\pm$0.04 & 96.71 & 89.23$\pm$0.03 & 24.58$\pm$0.10 & 0.9691 & +0.08 & 1/5 & \textbf{0.0052}$^\S$ \\
+Raw-MI-5 (5/5) & \textbf{87.92$\pm$0.03} & 96.84 & \textbf{89.82$\pm$0.02} & \textbf{23.01$\pm$0.11} & 0.9705 & \textbf{+0.86*} & \textbf{5/5} & 1.000 \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+\vspace{-2mm}
+\parbox{\columnwidth}{\footnotesize Mean$\pm$SD over 5 seeds; $\Delta$Acc in pp vs.\ Baseline (*paired $t$-test $p<0.01$). $^\dagger$Seeds with exact McNemar $p<0.05$. $^\ddagger$Across-seed accuracy TOST $p$ at benchmark-specific $\pm 0.25$ pp margin. $^\S$Raw-MI-10 passes per-seed TOST at $\pm 0.25$ pp on 3/5 seeds (5/5 at $\pm 0.50$ pp) while shifting recall $-1.87$ pp and FPR $-2.47$ pp.}
+\label{tab:multiseed}
+\end{table}
+
+\textbf{Confirmatory Post-OHE ($k=97$):} MI-97 ($87.13 \pm 0.03\%$) and RF-MDI-97 ($87.16 \pm 0.03\%$) closely track baseline ($87.06 \pm 0.05\%$) across all metrics. Although RF-MDI-97 shows a tiny $+0.10$ pp shift ($p=0.0073$; McNemar $p<0.05$ on 3/5 seeds), both pass across-seed TOST ($p=0.0030, 0.0008$; Holm $p \le 0.012$) and all 5/5 per-seed paired TOSTs ($p \le 0.034$) at $\pm 0.25$ pp, and agree within $\pm 0.10$ pp ($p=0.0087$). High ROC-AUC ($0.9791$--$0.9793$) shows the $\sim 27\%$ FPR stems from the default $0.5$ threshold under train--test prior shift ($68.1\%$ vs.\ $55.1\%$ attack rate).
+
+\textbf{Confirmatory Nested Training-CV:} Inside \texttt{X\_train} only, nested 3-fold CV accuracy rises from $94.07 \pm 0.11\%$ ($0.9846$ AUC) at $r=5$ to $94.70 \pm 0.01\%$ ($0.9886$ AUC) at $r=20$ (best \texttt{proto}-free dense subset), dips to $94.67\%$ when \texttt{proto} enters at $r=25$, then climbs to $95.63\%$ ($r=30$), $95.76\%$ ($r=35$), and $95.84 \pm 0.04\%$ ($0.9935$ AUC) at $r=42$. Thus unconstrained CV selects full $r=42$; best reduced ($r<42$) selects $r=35$ (test $86.77\%$, $\Delta=-0.29$ pp, $p=0.00012$); smallest $r$ within $0.50$ pp of CV max selects $r=30$ (dropping 12 raw fields including \texttt{service}), attaining $87.02\%$ accuracy, $98.64\%$ recall, and $0.9792$ AUC while passing both across-seed ($p=0.0009$) and 5/5 per-seed paired TOSTs at $\pm 0.25$ pp; and best dense CV ($r=20$) attains $86.56\%$ ($\Delta=-0.50$ pp, $97.35\%$ recall, $0.9739$ AUC).
+
+\begin{figure*}[t]
+\centerline{\includegraphics[width=0.73\textwidth]{figures/k_sweep_frontier.pdf}}
+\caption{Exploratory feature-reduction frontier (seed 42). (a) Post-OHE sweep ($k \in [5, 194]$): MI and RF-MDI beat Random Control, yet $k \ge 60$ (shaded) still requires all 42/42 raw fields. (b) Pre-OHE raw-field sweep ($r \in [5, 42]$): dropping \texttt{proto} ($r \le 20$) avoids sparse CSR encoding and halves full-batch end-to-end latency; Raw-MI's test peak at $r=5$ contrasts with training-only CV (which favors $r=30$--$42$).}
+\label{fig:ksweep}
+\end{figure*}
+
+\subsection{Exploratory Post-OHE Sweep vs.\ Pre-OHE Frontier}
+In Fig.~\ref{fig:ksweep}(a), MI and RF-MDI outperform Random Control across every $k$ (Random falls to $57.42\%$ at $k=5$ and $86.13\%$ at $k=97$, McNemar $p=1.3\times 10^{-37}$). Crucially, \textbf{both post-OHE selectors keep all 42/42 raw fields at $k=97$ and $k=60$}; raw fields are dropped only at $k \le 39$ ($r=36$ at $k=39$, $r=20$ numerical at $k=20$).
+
+Fig.~\ref{fig:ksweep}(b) characterizes the exploratory pre-OHE frontier:
+\begin{itemize}
+    \item \textbf{Sparse-CSR Cliff ($r=20 \to 25$):} Including \texttt{proto} (133 indicators) expands 20--28 dense columns to 165 sparse columns, nearly doubling full-batch E2E latency ($198 \to 388$\,ms for Raw-MI; $214 \to 371$\,ms for Raw-RF-MDI).
+    \item \textbf{Exploratory Raw-MI Frontier (Not CV-Optimal):} Direct Raw-MI selects identical top-5 (\texttt{sbytes}, \texttt{sttl}, \texttt{dbytes}, \texttt{ct\_state\_ttl}, \texttt{dttl}) and top-10 numerical fields across all five seeds ($100\%$ stability), dropping 37/42 and 32/42 raw fields. On the test set, Raw-MI-5 reaches $87.92\%$ accuracy ($+0.86$ pp, McNemar $p<10^{-13}$ on 5/5 seeds) and $23.01\%$ FPR ($-4.04$ pp), while Raw-MI-10 reaches $87.14\%$ ($24.58\%$ FPR; passes across-seed accuracy TOST at $\pm 0.25$ pp, $p=0.0052$, and 5/5 per-seed tests at $\pm 0.50$ pp, $p \le 0.0021$, but fails 2/5 per-seed tests at $\pm 0.25$ pp and reduces recall by $1.87$ pp). Both explicitly trade attack recall ($96.71\%$--$96.84\%$ vs.\ $98.58\%$) and ROC-AUC ($0.9691$--$0.9705$ vs.\ $0.9791$). Because nested training CV ranks $r=5$ lowest ($94.07\%$), Raw-MI-5 must not be interpreted as an objectively optimal feature count; its test accuracy reflects reduced sensitivity to UNSW-NB15's train--test shift.
+    \item \textbf{Grouped RF-MDI Stability:} RF-MDI dips to $85.20\%$--$86.26\%$ at $r=5$--$15$. Raw-RF-MDI-20 (28 dense cols keeping \texttt{state}) preserves $97.84\%$ recall and $86.96\%$--$87.23\%$ accuracy on 4/5 seeds, but drops to $86.34\%$ on seed 2024 when \texttt{ct\_dst\_src\_ltm} shifts to rank 21 ($\text{SD}=0.35\%$).
+\end{itemize}
+
+\begin{table}[t]
+\caption{Five-Seed Decomposed Training Costs and Forest Complexity}
+\vspace{-2mm}
 \begin{center}
 \resizebox{\columnwidth}{!}{%
 \setlength{\tabcolsep}{3pt}%
-\begin{tabular}{lccccccc}
+\begin{tabular}{lccccc}
 \toprule
-\textbf{Configuration} & \textbf{Feats} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{MF1} & \textbf{FPR} \\
+\textbf{Model} & \textbf{Prep (s)} & \textbf{Sel (s)} & \textbf{Fit (s)} & \textbf{Total (s)} & \textbf{Nodes} \\
 \midrule
-Baseline RF & 194 & 87.09 & 81.71 & 98.63 & 89.38 & 86.46 & 27.05 \\
-MI Selection & 97 & 87.15 & 81.82 & 98.55 & 89.41 & 86.53 & 26.82 \\
-\textbf{RF Importance} & \textbf{97} & \textbf{87.19} & \textbf{81.88} & \textbf{98.56} & \textbf{89.45} & \textbf{86.58} & \textbf{26.73} \\
+Baseline (42/194) & 0.34$\pm$0.12 & 0.00 & 72.33$\pm$7.48 & 72.67$\pm$7.58 & 2.84M \\
+MI-97 (42/97) & 0.34$\pm$0.12 & 9.78$\pm$2.98 & 70.60$\pm$2.66 & 80.72$\pm$5.65 & 2.64M \\
+RF-MDI-97 (42/97) & 0.34$\pm$0.12 & 72.37$\pm$7.48 & 73.50$\pm$6.94 & 146.21$\pm$12.37 & 2.64M \\
+\midrule
+Raw-RF-20 (20/28) & 0.07$\pm$0.05 & 72.33$\pm$7.48 & 8.58$\pm$2.63 & 80.98$\pm$7.87 & 2.35M \\
+Raw-MI-10 (10/10) & 0.01$\pm$0.00 & 6.75$\pm$1.48 & 5.61$\pm$1.80 & 12.37$\pm$2.66 & 2.56M \\
+Raw-MI-5 (5/5) & \textbf{0.01$\pm$0.00} & \textbf{6.75$\pm$1.48} & \textbf{3.15$\pm$0.96} & \textbf{9.90$\pm$2.00} & \textbf{1.29M} \\
 \bottomrule
 \end{tabular}%
 }
 \end{center}
 \vspace{-2mm}
-\parbox{\columnwidth}{\footnotesize Note: All values in \%. Feats = Selected Features; Acc = Accuracy; Prec = Precision; Rec = Attack Recall; F1 = Attack F1; MF1 = Macro-F1; FPR = False Positive Rate.}
-\label{tab:performance}
+\parbox{\columnwidth}{\footnotesize Mean$\pm$SD over 5 seeds under default \texttt{ColumnTransformer}. Forcing Baseline (194) to dense (\texttt{sparse\_output=False}, seed 42) cuts Fit from $63.2$\,s to $14.1$\,s with identical trees ($2.83\text{M}$ nodes).}
+\label{tab:traincost}
 \end{table}
 
-\begin{figure}[htbp]
-\centerline{\includegraphics[width=0.98\columnwidth]{figures/comparison_bar.pdf}}
-\caption{Detection performance comparison across the three configurations. Removing 50\% of input features slightly improves accuracy and lowers FPR.}
-\label{fig:comparison_bar}
-\end{figure}
+\subsection{Training Cost Decomposition and Coupled Latency Scaling}
+Table~\ref{tab:traincost} decomposes five-seed model-building costs. Under default sparse OHE, post-OHE MI-97 and RF-MDI-97 keep RF fit at $70.6$--$73.5$\,s, whereas dense Raw-MI-5 cuts RF fit to $3.15$\,s ($23\times$ vs.\ sparse baseline; total $9.90$\,s, $7.3\times$ faster) and shrinks tree nodes by $54.5\%$ ($1.29\text{M}$ vs.\ $2.84\text{M}$). Forcing Baseline-194 to dense cuts fit time from $63.2$\,s to $14.1$\,s with identical trees, showing Raw-MI-5's net fit gain over a dense baseline is $4.5\times$ ($1.4\times$ total including $6.75$\,s MI ranking).
 
 \begin{figure*}[t]
-\centerline{\includegraphics[width=0.95\textwidth]{figures/confusion_matrix.pdf}}
-\caption{Confusion matrices for Baseline (194 features), Mutual Information (97 features), and RF Importance (97 features) on the test set.}
-\label{fig:confusion_matrix}
+\centerline{\includegraphics[width=0.74\textwidth]{figures/latency_batch_scaling.pdf}}
+\caption{Coupled single-call (\texttt{Prep} $+$ \texttt{Pure} $=$ \texttt{E2E}) 30-round interleaved inference latency benchmark. (a) Per-record E2E latency (mean $\pm$ SD, log-log) across $B \in [1, 82{,}332]$: 12-thread dispatch slows $B=1$ by $3.1\times$ vs.\ 1 thread, crossing over near $B=1024$. (b) Relative E2E speedup vs.\ sparse Baseline (* paired $t$-test $p<0.001$).}
+\label{fig:latency}
 \end{figure*}
 
-The experimental results show that eliminating 50\% of the input features caused no degradation in detection accuracy. The baseline Random Forest using all 194 features attained 87.09\% accuracy, 81.71\% precision, and an attack F1-score of 89.38\%. Selecting 97 features via Mutual Information nudged accuracy to 87.15\%, precision to 81.82\%, and F1 to 89.41\%. RF Importance selection achieved the highest overall metrics: 87.19\% accuracy, 81.88\% precision, 89.45\% attack F1-score, and 86.58\% Macro-F1. 
-
-In addition, false positive rates decreased from 27.05\% in the baseline model to 26.82\% under MI selection and 26.73\% under RF Importance. By discarding 97 redundant one-hot protocol indicators, the classifiers avoided spurious decision splits on rare categories, producing modest gains in generalization.
-
-\subsection{Computational Cost and Trade-off Analysis}
-Table~\ref{tab:timing} reports the computational cost profile. The data reveals an operational trade-off between upfront model creation time and subsequent classification speed.
-
-\begin{table}[htbp]
-\caption{Computational Cost Profile and Inference Latency}
+\begin{table*}[t]
+\caption{Coupled Single-Call 30-Round Interleaved Inference Latency (Mean $\pm$ SD, ms/Record; \texttt{E2E} $\equiv$ \texttt{Prep} $+$ \texttt{Pure}, Zero Inversions)}
+\vspace{-2mm}
 \begin{center}
-\resizebox{\columnwidth}{!}{%
-\setlength{\tabcolsep}{4pt}%
-\begin{tabular}{lcccc}
+\resizebox{\textwidth}{!}{%
+\setlength{\tabcolsep}{3.4pt}%
+\begin{tabular}{llcccccc}
 \toprule
-\textbf{Configuration} & \textbf{Train+Sel (s)} & \textbf{Inf (s)} & \textbf{ms/Rec} & \textbf{$\Delta$ Inf} \\
+\textbf{Model (Raw/Enc, Fmt)} & \textbf{Stage} & \textbf{B=1 (1 thr)} & \textbf{B=16 (1 thr)} & \textbf{B=64 (1 thr)} & \textbf{B=1024 (1 thr)} & \textbf{B=82,332 (12 thr)} & \textbf{Full-Batch $\Delta$ (Sp/Dn)} \\
 \midrule
-Baseline RF & 61.28 & 0.516 & 0.00626 & --- \\
-MI Selection & 75.26 & \textbf{0.438} & \textbf{0.00532} & \textbf{$-$15.0\%} \\
-RF Importance & 124.76 & 0.474 & 0.00576 & $-$8.0\% \\
+Baseline (42/194, CSR) & E2E / Pure & 15.65$\pm$0.45 / 11.81$\pm$0.28 & 1.085$\pm$0.104 / 0.825$\pm$0.063 & 0.339$\pm$0.018 / 0.268$\pm$0.014 & 0.0806$\pm$0.0044 / 0.0723$\pm$0.0037 & 0.00588$\pm$0.00074 / 0.00423$\pm$0.00051 & --- / $-$10.7\%* \\
+Baseline (42/194, Dense) & E2E / Pure & 14.45$\pm$0.89 / 11.39$\pm$0.44 & 1.011$\pm$0.121 / 0.807$\pm$0.101 & 0.307$\pm$0.023 / 0.247$\pm$0.019 & 0.0634$\pm$0.0044 / 0.0565$\pm$0.0039 & 0.00658$\pm$0.00104 / 0.00529$\pm$0.00090 & +12.0\%* / --- \\
+MI-97 (42/97, CSR) & E2E / Pure & 15.80$\pm$0.67 / 11.86$\pm$0.40 & 1.111$\pm$0.147 / 0.846$\pm$0.112 & 0.339$\pm$0.024 / 0.266$\pm$0.017 & 0.0780$\pm$0.0038 / 0.0695$\pm$0.0031 & 0.00615$\pm$0.00079 / 0.00438$\pm$0.00068 & +4.7\% / $-$6.5\% \\
+MI-97 (42/97, Dense) & E2E / Pure & 14.57$\pm$1.34 / 11.53$\pm$0.99 & 0.988$\pm$0.089 / 0.785$\pm$0.070 & 0.306$\pm$0.029 / 0.246$\pm$0.023 & 0.0611$\pm$0.0047 / 0.0538$\pm$0.0032 & 0.00508$\pm$0.00053 / 0.00329$\pm$0.00041 & $-$13.5\%* / $-$22.7\%* \\
+RF-MDI-97 (42/97, CSR) & E2E / Pure & 15.79$\pm$0.65 / 11.85$\pm$0.45 & 1.081$\pm$0.098 / 0.825$\pm$0.066 & 0.346$\pm$0.034 / 0.271$\pm$0.024 & 0.0783$\pm$0.0040 / 0.0697$\pm$0.0033 & 0.00603$\pm$0.00060 / 0.00427$\pm$0.00048 & +2.6\% / $-$8.4\%* \\
+PostOHE-MI-5 (5/5, CSR) & E2E / Pure & 15.75$\pm$1.13 / 11.82$\pm$0.79 & 1.077$\pm$0.138 / 0.813$\pm$0.098 & 0.325$\pm$0.036 / 0.252$\pm$0.027 & 0.0642$\pm$0.0023 / 0.0560$\pm$0.0018 & 0.00405$\pm$0.00047 / 0.00237$\pm$0.00034 & $-$31.1\%* / $-$38.5\%* \\
+\midrule
+Raw-RF-20 (20/28, Dense) & E2E / Pure & 13.44$\pm$0.29 / 11.27$\pm$0.15 & 0.922$\pm$0.083 / 0.778$\pm$0.070 & 0.305$\pm$0.047 / 0.259$\pm$0.038 & 0.0541$\pm$0.0029 / 0.0502$\pm$0.0025 & 0.00308$\pm$0.00042 / 0.00266$\pm$0.00039 & $-$47.6\%* / $-$53.2\%* \\
+Raw-MI-10 (10/10, Dense) & E2E / Pure & 12.52$\pm$0.87 / 11.37$\pm$0.76 & 0.838$\pm$0.025 / 0.761$\pm$0.020 & 0.272$\pm$0.031 / 0.250$\pm$0.029 & 0.0578$\pm$0.0036 / 0.0558$\pm$0.0034 & 0.00245$\pm$0.00033 / 0.00239$\pm$0.00032 & $-$58.3\%* / $-$62.8\%* \\
+\textbf{Raw-MI-5 (5/5, Dense)} & E2E / Pure & \textbf{12.29$\pm$0.35} / \textbf{11.21$\pm$0.24} & \textbf{0.823$\pm$0.084} / \textbf{0.753$\pm$0.071} & \textbf{0.258$\pm$0.035} / \textbf{0.237$\pm$0.032} & \textbf{0.0475$\pm$0.0026} / \textbf{0.0458$\pm$0.0025} & \textbf{0.00185$\pm$0.00027} / \textbf{0.00180$\pm$0.00027} & \textbf{$-$68.6\%*} / \textbf{$-$71.9\%*} \\
 \bottomrule
 \end{tabular}%
 }
 \end{center}
 \vspace{-2mm}
-\parbox{\columnwidth}{\footnotesize Note: Train+Sel = Total training and selection wall-clock time; Inf = Test inference time across 82,332 records; ms/Rec = Latency per connection record; $\Delta$ Inf = Change in inference latency relative to baseline.}
-\label{tab:timing}
-\end{table}
+\parbox{\textwidth}{\footnotesize Coupled single-call timing inside each interleaved call: \texttt{E2E} $=$ \texttt{Prep} (\texttt{transform} $+$ slice) $+$ \texttt{Pure} (\texttt{predict}); $\Delta$ reports E2E change vs.\ Sparse / Dense Baseline (*paired $t$-test $p<0.001$). At $B=82{,}332$, Raw-MI-5 \texttt{Prep} is $0.00005$\,ms/rec vs.\ $0.00164$\,ms/rec (Sparse Baseline) and $0.00168$\,ms/rec (PostOHE-MI-5). At $B=1$ with 12 threads, E2E rises to $44.5$--$49.9$\,ms/rec across all models.}
+\label{tab:latency}
+\end{table*}
 
-\begin{itemize}
-    \item \textbf{Training Phase:} Baseline training required 61.28 seconds. MI feature selection added a modest 22.8\% overhead, completing in 75.26 seconds because mutual information scores are computed directly between individual features and labels. In contrast, RF Importance required 124.76 seconds (+103.6\%) because an initial 200-tree model had to be fully trained first to extract impurity scores before training the final classifier.
-    \item \textbf{Inference Phase:} Both feature-reduced models yielded faster test inference across the 82,332 records. The baseline required 0.516 seconds (0.00626 ms per record). RF Importance reduced this to 0.474 seconds (an 8.0\% speedup). MI selection achieved the lowest latency at 0.438 seconds (0.00532 ms per record), representing a \textbf{15.0\% reduction} in classification time.
-\end{itemize}
-
-In an operational deployment where models are trained periodically (e.g., daily) but inspect millions of continuous flows, the 14-second training overhead of MI selection is offset by continuous latency savings during inspection.
-
-\begin{figure*}[t]
-\centerline{\includegraphics[width=0.95\textwidth]{figures/feature_importance.pdf}}
-\caption{Side-by-side comparison of the top 20 features ranked by (a) Mutual Information score and (b) Random Forest Mean Decrease in Impurity.}
-\label{fig:feature_importance}
-\end{figure*}
-
-\subsection{Feature Importance and Concordance Analysis}
-Figure~\ref{fig:feature_importance} presents the top 20 features identified by each selection method. Both ranking strategies converge on specific traffic properties:
-\begin{itemize}
-    \item \textbf{Time-to-Live (TTL):} \texttt{sttl} (source TTL) and \texttt{dttl} (destination TTL) emerged as strong discriminators. \texttt{sttl} ranked second in MI (score 0.398) and first in RF Importance (weight 0.104). Attack tools and automated scanners often configure default or anomalous TTL header fields that diverge from legitimate host OS distributions.
-    \item \textbf{Traffic Volume and Flow Rates:} \texttt{sbytes} (source byte volume, MI rank 1 with 0.467), \texttt{dbytes} (destination byte volume), \texttt{rate} (packet transmission rate), and \texttt{dload} (destination throughput) appear among the top positions in both rankings.
-    \item \textbf{Connection State and Aggregation:} The composite attribute \texttt{ct\_state\_ttl} ranked fourth in MI (0.365) and second in RF Importance (0.094), confirming that combined connection state and TTL profiles capture multi-stage attack behavior.
-\end{itemize}
-
-An analysis of the selection concordance between both methods yields an informative finding: exactly 71 out of the 97 retained features (73.2\%) are shared in common between MI and RF Importance. Crucially, both methods retained all 39 continuous and discrete numerical features (100\% numerical retention), directing the 50\% reduction exclusively toward the 155 one-hot categorical attributes. Each method retained 58 categorical indicators (with 32 shared in common) and discarded 97 sparse indicators. The discarded features consisted primarily of low-frequency protocol indicators such as \texttt{proto\_isis}, \texttt{proto\_xns-idp}, \texttt{proto\_iso-ip}, and \texttt{proto\_hmp}, each exhibiting near-zero importance ($< 10^{-7}$). Pruning these non-informative columns streamlined tree split decisions without removing predictive signal.
-
-\subsection{Generalization Analysis: Seen vs. Unseen Traffic}
-A frequent criticism of benchmark evaluations is that high test scores may reflect memorization of repetitive flows rather than generalized pattern recognition. To examine this, we partitioned the 82,332 test records into two subsets based on whether the exact 42-predictor vector had appeared in the training partition:
-\begin{itemize}
-    \item \textbf{Seen Patterns:} 8,541 records (10.37\% of the test set).
-    \item \textbf{Unseen Patterns:} 73,791 records (89.63\% of the test set).
-\end{itemize}
-
-Table~\ref{tab:generalization} summarizes model performance across these two partitions.
-
-\begin{table}[htbp]
-\caption{Model Generalization on Seen vs. Unseen Traffic Patterns}
-\begin{center}
-\resizebox{\columnwidth}{!}{%
-\setlength{\tabcolsep}{3.5pt}%
-\begin{tabular}{llcccc}
-\toprule
-\textbf{Model} & \textbf{Subset} & \textbf{Records} & \textbf{Acc (\%)} & \textbf{F1 (\%)} & \textbf{FPR (\%)} \\
-\midrule
-Baseline & Seen & 8,541 & 94.43 & 96.73 & 31.11 \\
-MI Selection & Seen & 8,541 & 94.43 & 96.73 & 31.11 \\
-RF Importance & Seen & 8,541 & 94.40 & 96.72 & 31.25 \\
-\midrule
-Baseline & Unseen & 73,791 & 86.24 & 88.12 & 26.88 \\
-MI Selection & Unseen & 73,791 & 86.30 & 88.16 & 26.64 \\
-RF Importance & Unseen & 73,791 & \textbf{86.36} & \textbf{88.20} & \textbf{26.54} \\
-\bottomrule
-\end{tabular}%
-}
-\end{center}
-\label{tab:generalization}
-\end{table}
-
-On the 8,541 seen records, all models achieved $\sim$94.4\% accuracy and 96.7\% attack F1-score. On the 73,791 records comprising completely novel feature combinations, the feature-reduced models maintained 86.36\% accuracy and an 88.20\% attack F1-score (compared to 88.12\% for the baseline). This confirms that the Random Forest classifiers learned generalizable decision boundaries rather than memorized input instances.
-
-\subsection{Diagnostic Analysis: Consistent vs. Conflicting Patterns}
-Further auditing of the 8,541 seen records revealed a data quality characteristic in the benchmark. We partitioned the test traffic into three mutually exclusive categories:
+Fig.~\ref{fig:latency} and Table~\ref{tab:latency} reveal four systems findings:
 \begin{enumerate}
-    \item \textbf{Seen-Consistent (8,015 records, 9.73\%):} Records whose feature vector appeared in training with a consistent ground-truth label.
-    \item \textbf{Seen-Conflicting (526 records, 0.64\%):} Records whose feature vector appeared in the dataset with contradictory ground-truth labels (tagged as Normal in some instances and Attack in others).
-    \item \textbf{Unseen (73,791 records, 89.63\%):} Records whose feature combinations did not appear in training.
+    \item \textbf{Matrix Layout Governs Post-OHE Speedup:} Over 30 coupled rounds at $B=82{,}332$ (12 threads), sparse MI-97 and RF-MDI-97 give \emph{no} speedup over sparse Baseline ($+4.7\%, p=0.025$ and $+2.6\%, p=0.23$ E2E; Pure $p \ge 0.12$), as sparse slicing adds overhead while node count drops only $6.9\%$. Dense 194-col arrays run $12.0\%$ slower at 82k (wider stride), where dense MI-97 restores locality ($-22.7\%$ vs.\ dense; $-13.5\%$ vs.\ sparse, $p \le 10^{-7}$) yet still gives zero online gain at $B=1$ ($+0.8\%, p=0.67$).
+    \item \textbf{Pre-OHE vs.\ Post-OHE on Identical Features:} \texttt{PostOHE-MI-5} and \texttt{Raw-MI-5} use identical predictors. At $B=82{,}332$, \texttt{PostOHE-MI-5} cuts E2E by $31.1\%$ ($333.5$ vs.\ $483.8$\,ms), whereas \texttt{Raw-MI-5} removes the $138$\,ms OHE/CSR \texttt{Prep} cost ($0.00005$ vs.\ $0.00168$\,ms/rec) to reach $152.3$\,ms ($-68.6\%$, $3.18\times$ vs.\ sparse; $-71.9\%$, $3.56\times$ vs.\ dense; $p \le 1.6\times 10^{-22}$). At $B=1$, \texttt{PostOHE-MI-5} gives zero gain ($+0.7\%, p=0.63$), while \texttt{Raw-MI-5} saves $21.5\%$ vs.\ sparse and $14.9\%$ vs.\ dense ($p \le 1.4\times 10^{-13}$).
+    \item \textbf{Online vs.\ Batch Scaling:} Amortized full-batch latency ($0.00185$--$0.00658$\,ms/rec) understates single-record online latency ($12.29$--$15.80$\,ms/rec at $B=1$, 1 thread) by $>2{,}000\times$ due to 200-tree and pandas/scikit-learn dispatch overhead. \texttt{Raw-MI-5} E2E gains over sparse (dense) baselines scale from $-21.5\%$ ($-14.9\%$) at $B=1$ and $-23.9\%$ ($-16.0\%$) at $B=64$ to $-41.1\%$ ($-25.0\%$) at $B=1024$ and $-68.6\%$ ($-71.9\%$) at $B=82{,}332$.
+    \item \textbf{Threading Penalty:} 12 threads slow $B=1$ by $3.1\times$--$3.6\times$ ($44.5$--$49.9$\,ms/rec) and trail 1 thread through $B=256$, crossing over near $B=1024$.
 \end{enumerate}
 
-Table~\ref{tab:consistency} reports the performance breakdown across these three subsets.
+\begin{figure*}[t]
+\centerline{\includegraphics[width=0.66\textwidth]{figures/feature_importance.pdf}}
+\caption{Top 15 raw UNSW-NB15 predictors by (a) Direct Raw MI and (b) Grouped RF-MDI. Only \texttt{state} (rank 12, RF-MDI) enters the top 15; \texttt{proto} ranks 22nd/24th and \texttt{service} ranks 30th/36th.}
+\label{fig:importance}
+\end{figure*}
 
-\begin{table}[htbp]
-\caption{Classification Breakdown Across Consistent, Conflicting, and Unseen Subsets}
+\subsection{Feature Rankings and Raw-Field Concordance}
+Fig.~\ref{fig:importance} shows byte-volume and TTL fields leading both selectors: \texttt{sbytes} ($0.467$) and \texttt{sttl} ($0.398$) lead Direct MI, while \texttt{sttl} ($0.104$) and \texttt{ct\_state\_ttl} ($0.094$) lead Grouped RF-MDI. At post-OHE $k=97$, selectors share 71/97 columns ($73.2\%$), keeping all 39 numericals and 58/155 categoricals (32 shared) while excluding rare protocols (\texttt{proto\_isis}, \texttt{proto\_xns-idp}, \texttt{proto\_iso-ip}, \texttt{proto\_hmp}; RF-MDI $<10^{-7}$, MI $\approx 2.2\times 10^{-4}$). These scores reflect dataset association, not causal mechanisms.
+
+\subsection{Exact-Pattern Overlap and Conflicting-Label Audit}
+Partitioning the 82,332 test records by exact 42-predictor training matches yields 8,541 \emph{Seen} ($10.37\%$) and 73,791 \emph{Unseen} ($89.63\%$) records. Auditing label consistency splits seen rows into 8,015 \emph{Seen-Consistent} ($9.73\%$; 1,023 patterns) and 526 \emph{Seen-Conflicting} ($0.64\%$; 279 patterns): 292 (179 patterns) flip across splits, 228 (98) conflict within training, and 6 (2) within test, with $95.2\%$ of conflicting test rows labeled Normal (501/526) versus $73.8\%$ Attack in training (587/795).
+
+\begin{table}[t]
+\caption{Performance by Exact-Pattern Overlap and Label Consistency (Seed 42)}
+\vspace{-2.5mm}
 \begin{center}
 \resizebox{\columnwidth}{!}{%
+\renewcommand{\arraystretch}{0.92}%
 \setlength{\tabcolsep}{3pt}%
 \begin{tabular}{llcccc}
 \toprule
-\textbf{Model} & \textbf{Subset} & \textbf{Records} & \textbf{Acc (\%)} & \textbf{F1 (\%)} & \textbf{FPR (\%)} \\
+\textbf{Model} & \textbf{Stratum} & \textbf{Records} & \textbf{Acc (\%)} & \textbf{F1 (\%)} & \textbf{FPR (\%)} \\
 \midrule
-Baseline & Consistent & 8,015 & \textbf{100.0} & \textbf{100.0} & \textbf{0.00} \\
-MI Selection & Consistent & 8,015 & \textbf{100.0} & \textbf{100.0} & \textbf{0.00} \\
-RF Importance & Consistent & 8,015 & \textbf{100.0} & \textbf{100.0} & \textbf{0.00} \\
+Base / MI-97 / RF-97 & Seen-Consistent & 8,015 & 100.00 & 100.00 & 0.00 \\
+Raw-MI-5 (5/5) & Seen-Consistent & 8,015 & 99.26 & 99.58 & 5.87 \\
 \midrule
-Baseline & Conflicting & 526 & 9.51 & 2.86 & 91.42 \\
-MI Selection & Conflicting & 526 & 9.51 & 2.86 & 91.42 \\
-RF Importance & Conflicting & 526 & 9.13 & 2.85 & 91.82 \\
+Baseline / MI-97 & Seen-Conflicting & 526 & 9.51 & 2.86 & 91.42 \\
+RF-MDI-97 & Seen-Conflicting & 526 & 9.13 & 2.85 & 91.82 \\
+Raw-MI-5 (5/5) & Seen-Conflicting & 526 & 12.36 & 9.43 & 91.82 \\
 \midrule
-Baseline & Unseen & 73,791 & 86.24 & 88.12 & 26.88 \\
-MI Selection & Unseen & 73,791 & 86.30 & 88.16 & 26.64 \\
-RF Importance & Unseen & 73,791 & 86.36 & 88.20 & 26.54 \\
+Baseline (42/194) & Unseen & 73,791 & 86.24 & 88.12 & 26.88 \\
+MI-97 (42/97) & Unseen & 73,791 & 86.30 & 88.16 & 26.64 \\
+RF-MDI-97 (42/97) & Unseen & 73,791 & 86.36 & 88.20 & 26.54 \\
+Raw-MI-5 (5/5) & Unseen & 73,791 & \textbf{87.23} & \textbf{88.66} & \textbf{22.46} \\
 \bottomrule
 \end{tabular}%
 }
 \end{center}
-\label{tab:consistency}
+\label{tab:audit}
 \end{table}
 
-On the 8,015 seen-consistent records, all three models achieved \textbf{100.0\% accuracy and 100.0\% F1-score with 0.0\% FPR}. The models recalled consistent training patterns without error.
+Table~\ref{tab:audit} reports stratum performance. The 42-predictor models score $100\%$ on Seen-Consistent records (conditional on the audit grouping) and $9.13\%$--$9.51\%$ on Seen-Conflicting records, where deterministic prediction of the training majority label (Attack) drives $>91\%$ FPR and explains why combined Seen FPR ($31.11\%$) exceeds Unseen FPR ($26.88\%$). On the 73,791 unmatched records, Raw-MI-5 achieves $87.23\%$ accuracy, $88.66\%$ $F_1$, and $22.46\%$ FPR. These strata characterize exact-vector overlap within UNSW-NB15; they do not establish cross-network generalization or prove label errors.
 
-In contrast, on the 526 conflicting records, accuracy dropped to 9.1\%--9.5\%, with false positive rates exceeding 91\%. When two flows possess identical feature values across all 42 input dimensions but carry opposing ground-truth tags, no deterministic classifier can label both correctly. This diagnostic isolates an inherent labeling ambiguity within UNSW-NB15, demonstrating that a fraction of test set misclassifications stem from benchmark data noise rather than model failure.
+\subsection{Contextual Comparison with Prior Work}
+Table~\ref{tab:prior} summarizes published UNSW-NB15 binary studies for context; differing splits and pipelines preclude controlled comparison.
 
-\subsection{Comparison with Prior Published Benchmarks}
-Table~\ref{tab:comparison} compares EffiNIDS against representative published studies on the UNSW-NB15 benchmark.
-
-\begin{table}[htbp]
-\caption{Comparison with Published Studies on the UNSW-NB15 Benchmark}
+\begin{table}[t]
+\caption{Contextual Comparison with Selected UNSW-NB15 Studies}
+\vspace{-2.5mm}
 \begin{center}
 \resizebox{\columnwidth}{!}{%
-\setlength{\tabcolsep}{3pt}%
+\renewcommand{\arraystretch}{0.92}%
+\setlength{\tabcolsep}{3.0pt}%
 \begin{tabular}{lcccc}
 \toprule
-\textbf{Study} & \textbf{Method} & \textbf{Feats} & \textbf{Acc (\%)} & \textbf{F1 (\%)} \\
+\textbf{Study} & \textbf{Method} & \textbf{Raw/Enc} & \textbf{Acc (\%)} & \textbf{F1 (\%)} \\
 \midrule
-Moustafa \& Slay \cite{moustafa2016evaluation} & DT / NB / ANN & 42 & 75.8--85.6 & --- \\
-Janarthanan \& Zargari \cite{janarthanan2017feature} & CFS + RF & 14 & 84.24 & --- \\
-Kasongo \& Sun \cite{kasongo2020performance} & XGBoost + DT & 19 & \textbf{88.13} & 87.90 \\
-Kumar et al. \cite{kumar2020integrated} & Rule Ensemble & 42 & 84.83 & --- \\
+Moustafa \& Slay \cite{moustafa2016evaluation} & DT / NB / ANN & 42 / --- & 75.8--85.6 & --- \\
+Janarthanan \& Zargari \cite{janarthanan2017feature} & CFS + RF & 14 / --- & 84.24 & --- \\
+Kasongo \& Sun \cite{kasongo2020performance} & XGBoost + DT & 19 / --- & 88.13 & 87.90 \\
+Kumar et al.\ \cite{kumar2020integrated} & Rule Ensemble & 42 / --- & 84.83 & --- \\
 \midrule
-\textbf{EffiNIDS (Baseline)} & Full RF & 194 & 87.09 & 89.38 \\
-\textbf{EffiNIDS (MI Filter)} & 50\% Cut RF & 97 & 87.15 & 89.41 \\
-\textbf{EffiNIDS (RF MDI)} & 50\% Cut RF & 97 & 87.19 & \textbf{89.45} \\
+EffiNIDS Baseline & Full RF (5-seed) & 42 / 194 & 87.06 & 89.35 \\
+EffiNIDS Confirmatory & Post-OHE / CV-30 & 30--42 / 97--170 & 87.02--87.16 & 89.33--89.42 \\
+EffiNIDS Exploratory & Raw-MI-5 (5-seed) & 5 / 5 & 87.92 & 89.82 \\
 \bottomrule
 \end{tabular}%
 }
 \end{center}
 \vspace{-2mm}
-\parbox{\columnwidth}{\footnotesize Note: Results reflect official UNSW-NB15 binary classification test partitions.}
-\label{tab:comparison}
+\parbox{\columnwidth}{\footnotesize Published values are reproduced from cited papers; representations, splits, and metric definitions may differ.}
+\label{tab:prior}
 \end{table}
 
-As shown in Table~\ref{tab:comparison}, EffiNIDS matches or outperforms published benchmarks on classification quality while providing an empirical profile of inference latency and selection overhead. Although Kasongo and Sun \cite{kasongo2020performance} report slightly higher overall accuracy (88.13\% vs. 87.19\%), EffiNIDS achieves a substantially higher attack F1-score (89.45\% vs. 87.90\%) and an attack recall of 98.56\%, which is essential for minimizing missed intrusions.
+\section{Limitations and Conclusion}
+\textbf{Limitations:} Results cover Random Forest binary classification on UNSW-NB15 in Python/scikit-learn on one CPU and exclude packet capture/flow export. Default $0.5$ thresholding yields $23.0\%$--$27.7\%$ FPR despite $0.9705$--$0.9793$ AUC, requiring calibration for SOC deployment. The $\pm 0.25$ pp TOST margin is benchmark-specific rather than universal. Compact Track B points ($r=5,10,20$) reflect exploratory test sweeps rather than training CV (which favors $r=30$--$42$), and Raw-MI-5 trades $1.74$ pp recall ($96.84\%$ vs.\ $98.58\%$) and $0.0086$ AUC for accuracy and speed.
 
-\section{Discussion and Limitations}
+\textbf{Conclusion:} EffiNIDS evaluated post- and pre-OHE selection on UNSW-NB15 across five seeds with McNemar/TOST tests, nested training CV, and coupled 30-round latency profiling ($B=1$--$82{,}332$). Confirmatory post-OHE halving ($194 \to 97$) passes benchmark-specific $\pm 0.25$ pp accuracy equivalence ($87.13\%$--$87.16\%$ vs.\ $87.06\%$) yet keeps all 42 raw fields with no sparse speedup (dense MI-97 cuts full-batch latency $22.7\%$ vs.\ dense baseline, zero online gain), while nested CV selects $r=30$ within $0.50$ pp of CV max ($87.02\%$, $0.9792$ AUC, passing TOST). On the exploratory frontier, five raw MI fields drop 37/42 predictors, speed fitting $23\times$ vs.\ sparse ($4.5\times$ dense), cut E2E latency $21.5\%$ at $B=1$ ($-14.9\%$ dense) and $68.6\%$ ($-71.9\%$ dense) at $B=82{,}332$, and reach $87.92\%$ accuracy, $89.82\%$ $F_1$, and $23.01\%$ FPR (recall $96.84\%$, AUC $0.9705$). Reduced models retain $88.16\%$--$88.66\%$ $F_1$ on 73,791 unmatched test records—describing benchmark overlap rather than cross-network generalization—and isolate 526 conflicting-label records. Future work will extend this protocol to GBDTs, CIC-IDS2017, multi-class detection, and threshold calibration.
 
-\subsection{Operational Considerations}
-The experimental results demonstrate that feature selection provides practical advantages for high-throughput NIDS:
-\begin{itemize}
-    \item \textbf{Inference Speedup:} A 15.0\% reduction in inference time translates to higher packet processing throughput on edge hardware, lowering CPU utilization during traffic bursts.
-    \item \textbf{Filter vs. Embedded Trade-off:} While RF Importance yielded a marginal edge in accuracy (+0.04\%), Mutual Information achieved a larger inference speedup (15.0\% vs. 8.0\%) with less than half the training overhead (75 s vs. 125 s). For operational environments that retrain frequently, filter-based MI selection offers the superior cost-to-benefit profile.
-\end{itemize}
-
-\subsection{The False Positive Rate Challenge}
-Across all models, the false positive rate remained around 26.7\%--27.0\%. In a Security Operations Center (SOC) processing millions of events daily, an FPR of 27\% generates substantial alert fatigue. This elevated FPR occurs because certain normal connection sequences share behavioral attributes (e.g., high packet rates, short durations) with scanning and probe attacks. Mitigating this issue requires threshold calibration (shifting classification probability thresholds above 0.5), cost-sensitive loss formulations, or secondary alert-triage stages.
-
-\subsection{Threats to Validity and Limitations}
-Several limitations should be noted:
-\begin{itemize}
-    \item \textbf{Classifier Diversity:} The current study focuses on Random Forest. While Random Forest is a standard baseline for tabular network data, evaluating gradient boosting (XGBoost, LightGBM, CatBoost) and neural architectures remains necessary to confirm broader algorithm generality.
-    \item \textbf{Dataset Scope:} Experiments were conducted on UNSW-NB15. Testing across secondary benchmarks, such as CIC-IDS2017, will help evaluate cross-environment feature stability.
-    \item \textbf{Reduction Granularity:} We evaluated a single 50\% reduction threshold. Sweeping reduction ratios from 10\% to 90\% would map the full Pareto frontier between dimensionality and detection accuracy.
-    \item \textbf{Single-Seed Evaluation:} Training and inference runtimes were measured on a single workstation with fixed random initialization. Multi-seed evaluations with formal statistical significance tests (e.g., Wilcoxon signed-rank tests) will further strengthen runtime claims.
-    \item \textbf{Metric Thresholding:} Results report threshold-dependent metrics at the default classification boundary (0.5). While standard in high-throughput NIDS pipelines, threshold-independent metrics such as Area Under the Receiver Operating Characteristic (AUC-ROC) and Precision-Recall curves (AUC-PR) will provide further insight into probability calibration in future work.
-\end{itemize}
-
-\section{Conclusion and Future Work}
-This paper presented EffiNIDS, an empirical evaluation assessing the computational trade-offs of feature selection in network intrusion detection. Benchmarked on the UNSW-NB15 dataset, our results show that discarding 50\% of one-hot encoded features (reducing 194 features to 97) via Mutual Information or Random Forest impurity importance preserves detection efficacy while reducing classification latency. Across 82,332 test records, test accuracy reached 87.19\% with an attack F1-score of 89.45\%, while per-record inference latency decreased by up to 15.0\%.
-
-Both selection strategies exhibited 73.2\% feature concordance, each independently preserving all 39 continuous flow statistics while eliminating uninformative categorical indicators. Diagnostic analyses established that the compact models generalize effectively across 73,791 previously unencountered traffic patterns (88.20\% F1-score), while achieving 100\% accuracy on consistent recurring flows. In addition, isolating 526 records with contradictory labels clarifies a source of residual error inherent to the benchmark. For real-time intrusion detection, filter-based Mutual Information offers the most practical configuration, achieving a 15.0\% speedup with only 14 seconds of training overhead.
-
-Future work will expand this framework across gradient boosted decision trees (XGBoost and LightGBM), incorporate cross-dataset validation on CIC-IDS2017, evaluate multi-class attack categorization, and investigate probability threshold calibration to lower operational false positive rates.
+\section*{Acknowledgment and AI Usage Disclosure}
+AI-assisted coding and research agents assisted with experimental protocol refinement, Python implementation of the multi-seed, CV, and latency scripts, statistical auditing, figure/table generation, and LaTeX drafting/editing. All code ran locally on official UNSW-NB15 data, all metrics were verified directly against CSV outputs, and the human authors accept full responsibility for the methodology, accuracy, and integrity of all results and claims.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
