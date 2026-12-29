@@ -128,6 +128,8 @@ Inside every interleaved call, monotonic timestamps `t0 ≤ t1 ≤ t2` measure `
 
 ```text
 UNSW-NB15-Research/
+├── reproduce_all.py                             # Single-command runner (--mode verify / figures / full, or --step <name>)
+├── REPRODUCIBILITY.md                           # Step-by-step reproducibility & judge demonstration guide
 ├── src/
 │   └── effinids_utils.py                        # Shared data loader, OHE preprocessor, RF factory, metrics, McNemar & TOST
 ├── scripts/
@@ -139,12 +141,15 @@ UNSW-NB15-Research/
 │   ├── exp4_conflict_and_compact_audit.py       # Root-cause breakdown of 526 conflicting rows & compact-model stratum audit
 │   ├── exp5_train_cv_confirmatory.py            # Leakage-free nested 3-fold training CV + independent 5-seed test confirmation
 │   ├── audit_fairness_and_cv.py                 # Independent sparse-vs.-dense fairness & preliminary training-CV audit
-│   └── generate_paper_figures.py                # Generates all vector PDF & 300-DPI PNG figures directly from CSV logs
+│   ├── generate_paper_figures.py                # Generates all vector PDF & 300-DPI PNG figures directly from CSV logs
+│   └── verify_paper_numbers.py                  # Verifies every manuscript table & zero-inversion assertion from CSVs
 ├── notebooks/
-│   └── 01_dataset_inspection.ipynb              # Original exploratory notebook (seed-42 baseline & initial metrics)
-├── results/metrics/
-│   ├── *.csv                                    # 7 original submission CSVs (preserved untouched)
-│   └── revision/*.csv                           # 23 revision, audit, CV, McNemar/TOST, and coupled latency CSVs
+│   ├── 01_dataset_inspection.ipynb              # Original exploratory notebook (seed-42 baseline & initial metrics)
+│   └── 02_EffiNIDS_Reproducibility_Walkthrough.ipynb  # Interactive walkthrough displaying tables, figures & live reruns
+├── results/
+│   ├── metrics/*.csv                            # 7 original submission CSVs (preserved untouched)
+│   ├── metrics/revision/*.csv                   # 23 revision, audit, CV, McNemar/TOST, and coupled latency CSVs
+│   └── logs/                                    # Timestamped execution & verification logs from reproduce_all.py
 ├── paper/
 │   ├── EffiNIDS.tex                             # Main IEEEtran A4 LaTeX source (6 pages exact)
 │   ├── EffiNIDS_standalone.tex                  # Self-contained LaTeX source with inlined bibliography
@@ -191,35 +196,29 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### Run the Experimental Suite
+### Run the Experimental Suite (Single-Command Runner or Individual Scripts)
+
+For a full walkthrough, see [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md) or use [`reproduce_all.py`](reproduce_all.py) (saves timestamped logs into `results/logs/`):
 
 ```powershell
-# 1. Confirmatory 5-seed post-OHE replication, McNemar & TOST
-python scripts/exp1_multiseed_mcnemar.py
+# Instant verification of every manuscript table & zero-inversion assertion (~3 sec, no dataset required)
+python reproduce_all.py --mode verify
 
-# 2. Exploratory post-OHE k-sweep (+ Random Control) & pre-OHE raw-field r-sweep
-python scripts/exp2_k_sweep_raw_fields.py
-python scripts/exp2e_top_raw_multiseed.py
+# Regenerate all 4 publication PDF/PNG figures from committed CSVs (~10 sec, no dataset required)
+python reproduce_all.py --mode figures
 
-# 3. Confirmatory strictly nested 3-fold training CV + independent 5-seed test evaluation
-python scripts/exp5_train_cv_confirmatory.py
+# Run any individual experiment live (exp1, exp2, exp2e, exp3b, exp4, exp5, audit)
+python reproduce_all.py --step exp4
 
-# 4. Coupled single-call 30-round interleaved latency benchmark (9 models × 11 regimes)
-python scripts/exp3b_coupled_latency_benchmark.py
-
-# 5. Exact-pattern overlap & 526-record conflicting-label root-cause audit
-python scripts/exp4_conflict_and_compact_audit.py
-
-# 6. Independent sparse-vs.-dense fairness & CV audit
-python scripts/audit_fairness_and_cv.py
-
-# 7. Regenerate all publication PDF/PNG figures from committed CSVs (no dataset required)
-python scripts/generate_paper_figures.py
+# Run the complete suite + figures + verification end-to-end (~45-60 min)
+python reproduce_all.py --mode full
 ```
 
-To inspect the legacy seed-42 exploratory notebook:
+To inspect interactively in JupyterLab (recommended walkthrough or original seed-42 notebook):
 
 ```powershell
+jupyter lab notebooks/02_EffiNIDS_Reproducibility_Walkthrough.ipynb
+# or legacy baseline notebook:
 jupyter lab notebooks/01_dataset_inspection.ipynb
 ```
 

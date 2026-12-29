@@ -1,0 +1,89 @@
+Step: verify - Verify All Manuscript Tables, Statistics & Zero-Inversion Assertions
+Started: 2026-12-29T12:55:16.428995
+Command: D:\UNSW-NB15-Research\.venv\Scripts\python.exe -u D:\UNSW-NB15-Research\scripts\verify_paper_numbers.py
+
+
+====================================================================================
+EFFINIDS REPRODUCIBILITY & MANUSCRIPT NUMBER VERIFICATION
+====================================================================================
+
+[TABLE I — Five-Seed Classification Performance & Equivalence]
+  Confirmatory — A Priori Post-OHE (k = 97):
+    Baseline_RF_194  (42/194): Acc=87.06±0.05%, Rec=98.58%, F1=89.35±0.04%, FPR=27.05±0.07%, AUC=0.9791
+    MI_RF_97         (42/ 97): Acc=87.13±0.03%, Rec=98.58%, F1=89.40±0.02%, FPR=26.89±0.08%, AUC=0.9793
+    RF_MDI_97        (42/ 97): Acc=87.16±0.03%, Rec=98.58%, F1=89.42±0.02%, FPR=26.83±0.10%, AUC=0.9793
+    Pair MI_97_vs_Baseline     : dAcc=+0.072pp (p=0.0988), AcrossSeed TOST(±0.25)=0.0030, McNemar sig=2/5, PerSeed TOST(±0.25)=5/5
+    Pair RF_MDI_97_vs_Baseline : dAcc=+0.100pp (p=0.0073), AcrossSeed TOST(±0.25)=0.0008, McNemar sig=3/5, PerSeed TOST(±0.25)=5/5
+    Pair RF_MDI_97_vs_MI_97    : dAcc=+0.028pp (p=0.1960), AcrossSeed TOST(±0.25)=0.0001, McNemar sig=0/5, PerSeed TOST(±0.25)=5/5
+
+  Confirmatory — Strictly Nested 3-Fold Training-CV Selection (X_train only):
+    Train-CV r= 5 (proto=False): CV_Acc=94.07±0.11%, CV_AUC=0.9846
+    Train-CV r=10 (proto=False): CV_Acc=94.43±0.06%, CV_AUC=0.9867
+    Train-CV r=15 (proto=False): CV_Acc=94.61±0.06%, CV_AUC=0.9882
+    Train-CV r=20 (proto=False): CV_Acc=94.70±0.01%, CV_AUC=0.9886
+    Train-CV r=25 (proto=True ): CV_Acc=94.67±0.01%, CV_AUC=0.9888
+    Train-CV r=30 (proto=True ): CV_Acc=95.63±0.06%, CV_AUC=0.9928
+    Train-CV r=35 (proto=True ): CV_Acc=95.76±0.09%, CV_AUC=0.9932
+    Train-CV r=42 (proto=True ): CV_Acc=95.84±0.04%, CV_AUC=0.9935
+    Test 5-seed Raw_MI_20_CV (CV_Best_Dense  , 20/ 20): Acc=86.56±0.03%, Rec=97.35%, F1=88.86±0.02%, FPR=26.66%, AUC=0.9739, dAcc=-0.50pp, TOST=0.9990, McN=5/5, PerSeed_TOST=0/5
+    Test 5-seed Raw_MI_30_CV (CV_Within_0p5pp, 30/170): Acc=87.02±0.05%, Rec=98.64%, F1=89.33±0.04%, FPR=27.21%, AUC=0.9792, dAcc=-0.04pp, TOST=0.0009, McN=1/5, PerSeed_TOST=5/5
+    Test 5-seed Raw_MI_35_CV (CV_Best_Reduced, 35/175): Acc=86.77±0.05%, Rec=98.58%, F1=89.14±0.03%, FPR=27.70%, AUC=0.9773, dAcc=-0.29pp, TOST=0.9396, McN=5/5, PerSeed_TOST=0/5
+
+  Exploratory — Test-Sweep Compact Frontier:
+    Raw_RF_MDI_20  (20/28): Acc=86.93±0.35%, Rec=97.84%, F1=89.18±0.32%, FPR=26.43±0.13%, AUC=0.9702, McN=1/5, PerSeed_TOST(±0.25)=4/5
+    Raw_MI_10      (10/10): Acc=87.14±0.04%, Rec=96.71%, F1=89.23±0.03%, FPR=24.58±0.10%, AUC=0.9691, McN=1/5, PerSeed_TOST(±0.25)=3/5
+    Raw_MI_5       ( 5/ 5): Acc=87.92±0.03%, Rec=96.84%, F1=89.82±0.02%, FPR=23.01±0.11%, AUC=0.9705, McN=5/5, PerSeed_TOST(±0.25)=0/5
+
+[TABLE II — Five-Seed Training Cost Decomposition & Dense Control]
+    Baseline_RF_194 : Prep=0.34s, Sel=0.00s, Fit=72.33±7.48s, Total=72.67±7.58s, Nodes=2.84M
+    MI_RF_97        : Prep=0.34s, Sel=9.78s, Fit=70.60±2.66s, Total=80.72±5.65s, Nodes=2.64M
+    RF_MDI_97       : Prep=0.34s, Sel=72.37s, Fit=73.50±6.94s, Total=146.21±12.37s, Nodes=2.64M
+    Raw_RF_MDI_20   : Prep=0.07s, Sel=72.33s, Fit=8.58±2.63s, Total=80.98±7.87s, Nodes=2.35M
+    Raw_MI_10       : Prep=0.01s, Sel=6.75s, Fit=5.61±1.80s, Total=12.37±2.66s, Nodes=2.56M
+    Raw_MI_5        : Prep=0.01s, Sel=6.75s, Fit=3.15±0.96s, Total=9.90±2.00s, Nodes=1.29M
+
+[TABLE III — Coupled Single-Call Latency (Verified 2970 runs, inversions = 0)]
+  Online B=1 (1 thr):
+    Baseline_194      : Prep=3.83226 + Pure=11.81448 = E2E=15.64674±0.45047 ms/rec (vs Sp:  +0.0%, vs Dn:  +8.3%)
+    Baseline_194_Dense: Prep=3.05844 + Pure=11.38852 = E2E=14.44696±0.89387 ms/rec (vs Sp:  -7.7%, vs Dn:  +0.0%)
+    MI_97             : Prep=3.93932 + Pure=11.86401 = E2E=15.80334±0.66770 ms/rec (vs Sp:  +1.0%, vs Dn:  +9.4%)
+    MI_97_Dense       : Prep=3.04359 + Pure=11.52506 = E2E=14.56865±1.34009 ms/rec (vs Sp:  -6.9%, vs Dn:  +0.8%)
+    RF_MDI_97         : Prep=3.94190 + Pure=11.84570 = E2E=15.78759±0.65189 ms/rec (vs Sp:  +0.9%, vs Dn:  +9.3%)
+    PostOHE_MI_5      : Prep=3.92477 + Pure=11.82395 = E2E=15.74872±1.13488 ms/rec (vs Sp:  +0.7%, vs Dn:  +9.0%)
+    Raw_RF_MDI_20     : Prep=2.17680 + Pure=11.26697 = E2E=13.44377±0.29292 ms/rec (vs Sp: -14.1%, vs Dn:  -6.9%)
+    Raw_MI_10         : Prep=1.15102 + Pure=11.37259 = E2E=12.52361±0.87383 ms/rec (vs Sp: -20.0%, vs Dn: -13.3%)
+    Raw_MI_5          : Prep=1.08297 + Pure=11.20547 = E2E=12.28844±0.35097 ms/rec (vs Sp: -21.5%, vs Dn: -14.9%)
+  Micro B=64 (1 thr):
+    Baseline_194      : Prep=0.07046 + Pure=0.26806 = E2E=0.33852±0.01779 ms/rec (vs Sp:  +0.0%, vs Dn: +10.4%)
+    Baseline_194_Dense: Prep=0.05957 + Pure=0.24702 = E2E=0.30658±0.02341 ms/rec (vs Sp:  -9.4%, vs Dn:  +0.0%)
+    MI_97             : Prep=0.07307 + Pure=0.26596 = E2E=0.33903±0.02443 ms/rec (vs Sp:  +0.2%, vs Dn: +10.6%)
+    MI_97_Dense       : Prep=0.06020 + Pure=0.24594 = E2E=0.30614±0.02865 ms/rec (vs Sp:  -9.6%, vs Dn:  -0.1%)
+    RF_MDI_97         : Prep=0.07513 + Pure=0.27133 = E2E=0.34646±0.03428 ms/rec (vs Sp:  +2.3%, vs Dn: +13.0%)
+    PostOHE_MI_5      : Prep=0.07302 + Pure=0.25182 = E2E=0.32485±0.03557 ms/rec (vs Sp:  -4.0%, vs Dn:  +6.0%)
+    Raw_RF_MDI_20     : Prep=0.04596 + Pure=0.25937 = E2E=0.30533±0.04717 ms/rec (vs Sp:  -9.8%, vs Dn:  -0.4%)
+    Raw_MI_10         : Prep=0.02230 + Pure=0.25013 = E2E=0.27243±0.03121 ms/rec (vs Sp: -19.5%, vs Dn: -11.1%)
+    Raw_MI_5          : Prep=0.02075 + Pure=0.23692 = E2E=0.25766±0.03450 ms/rec (vs Sp: -23.9%, vs Dn: -16.0%)
+  Full B=82,332 (12 thr):
+    Baseline_194      : Prep=0.00164 + Pure=0.00423 = E2E=0.00588±0.00074 ms/rec (vs Sp:  +0.0%, vs Dn: -10.7%)
+    Baseline_194_Dense: Prep=0.00129 + Pure=0.00529 = E2E=0.00658±0.00104 ms/rec (vs Sp: +12.0%, vs Dn:  +0.0%)
+    MI_97             : Prep=0.00178 + Pure=0.00438 = E2E=0.00615±0.00079 ms/rec (vs Sp:  +4.7%, vs Dn:  -6.5%)
+    MI_97_Dense       : Prep=0.00179 + Pure=0.00329 = E2E=0.00508±0.00053 ms/rec (vs Sp: -13.5%, vs Dn: -22.7%)
+    RF_MDI_97         : Prep=0.00175 + Pure=0.00427 = E2E=0.00603±0.00060 ms/rec (vs Sp:  +2.6%, vs Dn:  -8.4%)
+    PostOHE_MI_5      : Prep=0.00168 + Pure=0.00237 = E2E=0.00405±0.00047 ms/rec (vs Sp: -31.1%, vs Dn: -38.5%)
+    Raw_RF_MDI_20     : Prep=0.00041 + Pure=0.00266 = E2E=0.00308±0.00042 ms/rec (vs Sp: -47.6%, vs Dn: -53.2%)
+    Raw_MI_10         : Prep=0.00006 + Pure=0.00239 = E2E=0.00245±0.00033 ms/rec (vs Sp: -58.3%, vs Dn: -62.8%)
+    Raw_MI_5          : Prep=0.00005 + Pure=0.00180 = E2E=0.00185±0.00027 ms/rec (vs Sp: -68.6%, vs Dn: -71.9%)
+
+[TABLE IV — Exact-Pattern Overlap & Conflicting-Label Audit (Seed 42)]
+    Seen_Consistent  (N= 8015) | Base: Acc=100.00%, F1=100.00%, FPR= 0.00% | Raw-MI-5: Acc= 99.26%, F1= 99.58%, FPR= 5.87%
+    Seen_Conflicting (N=  526) | Base: Acc=  9.51%, F1=  2.86%, FPR=91.42% | Raw-MI-5: Acc= 12.36%, F1=  9.43%, FPR=91.82%
+    Unseen           (N=73791) | Base: Acc= 86.24%, F1= 88.12%, FPR=26.88% | Raw-MI-5: Acc= 87.23%, F1= 88.66%, FPR=22.46%
+
+[POST-OHE RAW-FIELD CHECK] MI k=60 raw_kept=42/42, MI k=97 raw_kept=42/42 -> PASS
+[FIGURES CHECK] All 4 publication vector PDFs verified in D:\UNSW-NB15-Research\paper\figures -> PASS
+
+====================================================================================
+ALL REPRODUCIBILITY ASSERTIONS PASSED (EXIT CODE 0)
+====================================================================================
+
+Finished with exit code 0 in 0.8s (2026-12-29T12:55:17.225423)
