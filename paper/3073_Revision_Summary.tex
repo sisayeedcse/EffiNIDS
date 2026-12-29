@@ -1,0 +1,112 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=20mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{navy}{RGB}{24,58,92}
+\definecolor{slate}{RGB}{71,85,105}
+\definecolor{quotebox}{RGB}{244,247,251}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{slate}ICEEICT 2027 — Paper ID 3073: Revision Summary}
+\fancyhead[R]{\footnotesize\color{slate}EffiNIDS (Camera-Ready Revision)}
+\fancyfoot[C]{\footnotesize\color{slate}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\revcomment}[2]{%
+  \vspace{4pt}\noindent\colorbox{quotebox}{%
+    \parbox{\dimexpr\textwidth-2\fboxsep\relax}{%
+      \textbf{\color{navy}#1:} \textit{#2}%
+    }%
+  }\vspace{4pt}%
+}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries\color{navy} Revision Summary \& Response to Reviewers}\\[4pt]
+  {\normalsize\bfseries 2027 7th International Conference on Electrical Engineering and Information \& Communication Technology (ICEEICT)}\\[2pt]
+  {\small Military Institute of Science and Technology (MIST), Dhaka-1216, Bangladesh}\\[8pt]
+  \begin{tabular}{rp{13.2cm}}
+    \textbf{Paper ID:} & 3073 \\
+    \textbf{Paper Title:} & \textit{EffiNIDS: A Computation-Aware Evaluation of Feature Selection for Network Intrusion Detection} \\
+    \textbf{Authors:} & Sayeed Ibne Saif, Nazia Sultana Plabon, Md.\ Azmayen, and Nusrath Saqi \\
+    \textbf{Affiliation:} & Premier University, Chattogram-4000, Bangladesh \\
+  \end{tabular}
+\end{center}
+\noindent\rule{\textwidth}{0.8pt}
+
+\section*{Dear Technical Program Committee and Anonymous Reviewers,}
+We sincerely thank the reviewers and committee for their rigorous, constructive feedback. Both reviews pinpointed crucial gaps in statistical validation, raw-field reduction scope, latency benchmarking rigor, and claim consistency. We executed a comprehensive new experimental suite plus an independent research-integrity audit on the exact same hardware platform (AMD Ryzen 5 5600G, Windows 11, official UNSW-NB15 splits) and revised the manuscript strictly within the \textbf{6-page A4 IEEE conference limit} (including official ICEEICT header, IEEE copyright clearance code, embedded non-Type-3 fonts, and transparent AI usage disclosure).
+
+\section*{1. Summary of Major Revisions Made}
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Five-Seed Replication, Exact McNemar Tests, and Dual TOST Equivalence (Reviewer \#4, Point 1):} Replicated all confirmatory and exploratory models across five random seeds (\{42, 123, 456, 789, 2024\}) with per-seed exact two-sided McNemar tests (\texttt{n10}, \texttt{n01}, exact $p$, direction), paired across-seed $t$-tests, and Two One-Sided Tests (TOST) at a study-defined, benchmark-specific $\pm 0.25$ pp accuracy margin ($\approx 2.1\times$ the test-set binomial SE of $0.117$ pp at $N=82{,}332$, explicitly scoped as accuracy-only and not a universal practical NIDS standard). Both across-seed and per-seed paired TOST results are reported (\textbf{Table I, Sec.\ III-C, Sec.\ IV-A}).
+  \item \textbf{Confirmatory Nested Training-CV vs.\ Exploratory Post-OHE \& Pre-OHE Sweeps (Reviewer \#4, Point 2 \& Reviewer \#1):} Separated \emph{confirmatory} evaluations—pre-specified post-OHE $k=97$ cuts and strictly nested 3-fold training-only CV with fold-internal MI ranking ($r^* \in \{20, 30, 35, 42\}$) independently tested across 5 seeds—from \emph{exploratory} test sweeps across post-OHE columns ($k \in [5, 194]$ with Random Control and active raw-field tracking) and pre-OHE raw predictors ($r \in [5, 42]$ via Direct Raw MI and Grouped RF-MDI), exposing both the post-OHE pruning pitfall and the sparse-to-dense cliff when \texttt{proto} (133 OHE cols) is dropped (\textbf{Figs.\ 1--2, Tables I--II, Sec.\ IV-A/B}).
+  \item \textbf{Coupled Single-Call 30-Round Interleaved Latency Benchmark + Dense Controls (Reviewer \#4, Point 3 \& Reviewer \#1):} Replaced the 3-run median benchmark with \textbf{coupled single-call} (\texttt{Prep} $+$ \texttt{Pure} $=$ \texttt{E2E}, \textbf{0 inversions across 2,970 runs}) 30-round randomized interleaved timing (mean $\pm$ SD, paired $t$-tests) across 9 configurations (7 sparse/pre-OHE models + dense \texttt{Baseline-194} and \texttt{MI-97} controls) and 11 regimes (\texttt{n\_jobs}=1, $B \in \{1, 16, 64, 256, 1024\}$; \texttt{n\_jobs}=$-1$, $B \in \{1, 16, 64, 256, 1024, 82{,}332\}$) (\textbf{Fig.\ 3, Tables II--III, Sec.\ IV-C}).
+  \item \textbf{Conclusion Alignment, Retraction of Unreliable 3-Run Speedup, and Layout Cleanup (Reviewer \#4, Point 4):} Aligned Section V verbatim with Section IV-E (exact-match strata, no cross-network generalization claim), retracted the non-repeatable 3-run $15.0\%$ post-OHE sparse speedup claim, explicitly reported \texttt{Raw-MI-5}'s recall ($96.84\%$ vs.\ $98.58\%$) and ROC-AUC ($0.9705$ vs.\ $0.9791$) trade-off, fixed original Fig.\ 2's overlapping labels, and formatted strictly to ICEEICT A4 camera-ready specifications.
+\end{enumerate}
+
+\section*{2. Point-by-Point Response to Reviewer \#1}
+\revcomment{Reviewer \#1}{``The paper has limited empirical novelty. It shows how much time an existing attack detector can save by using fewer inputs. The authors reduced the detector's input columns from 194 to 97. On 82,332 test records, one method cut prediction time by 15\%, while accuracy stayed almost the same: 87.09\% before and 87.15\% after (Tables I--II).''}
+
+\textbf{Response:} We agree that the original single-cutoff ($194 \to 97$), single-seed, 3-run evaluation was too narrow. The revised paper expands EffiNIDS into a two-track computation-aware systems study with three concrete empirical contributions:
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Exposing the Post-OHE Pruning Pitfall \& Matrix-Layout Sensitivity (Sec.\ IV-B/C, Figs.\ 2--3, Table III):} Sweeping $k \in [5, 194]$ proves post-OHE halving ($k=97$, and even $k=60$) still requires \textbf{all 42/42 raw fields} and preserves sparse CSR OHE overhead. Under 30 coupled interleaved rounds at full batch ($B=82{,}332$, 12 threads), sparse \texttt{MI-97} ($+4.7\%, p=0.025$) and \texttt{RF-MDI-97} ($+2.6\%, p=0.23$) yield \emph{no speedup} (retracting the 3-run $15.0\%$ claim; zero online gain at $B=1$). Under dense controls (\texttt{sparse\_output=False}), wide 194-col arrays run $12.0\%$ slower at 82k due to stride, where dense \texttt{MI-97} restores locality ($-22.7\%$ vs.\ dense baseline, $-13.5\%$ vs.\ sparse, $p \le 10^{-7}$) yet still yields zero online speedup at $B=1$ ($+0.8\%, p=0.67$). Even \texttt{PostOHE-MI-5} (5 features sliced \emph{after} OHE) incurs a $138$\,ms full-batch OHE/CSR penalty and zero online gain at $B=1$ ($+0.7\%, p=0.63$).
+  \item \textbf{Confirmatory Nested Training-CV vs.\ Pre-OHE Raw-Field Elimination (Sec.\ IV-A/B/C, Tables I--III):} Strictly nested 3-fold training CV selects $r=42$ unconstrained ($95.84\%$), $r=30$ within $0.50$ pp of CV maximum ($87.02\%$ test accuracy, $98.64\%$ recall, $0.9792$ AUC, passing both TOST levels), and $r=20$ when constrained to dense \texttt{proto}-free features ($86.56\%$ test accuracy). On the exploratory test frontier, pre-OHE \texttt{Raw-MI-5} (\texttt{sbytes}, \texttt{sttl}, \texttt{dbytes}, \texttt{ct\_state\_ttl}, \texttt{dttl}) eliminates \textbf{37/42 raw fields (88.1\%)} and all three categorical encoders, cuts tree nodes by $54.5\%$ ($1.29\text{M}$ vs.\ $2.84\text{M}$), speeds fitting $23\times$ vs.\ sparse ($4.5\times$ vs.\ dense), and cuts coupled E2E latency across every batch size ($-21.5\%$ vs.\ sparse / $-14.9\%$ vs.\ dense at $B=1$; $-68.6\%$ / $-71.9\%$ at $B=82{,}332$, $p \le 1.4 \times 10^{-13}$), while explicitly disclosing its exploratory (non-CV-optimal) status and recall/AUC trade-off.
+  \item \textbf{Online vs.\ Batch Serving Regimes (Sec.\ IV-C, Fig.\ 3, Table III):} Amortized full-batch latency ($0.00185$--$0.00658$\,ms/rec) understates online $B=1$ latency ($12.29$--$15.80$\,ms/rec, 1 thread) by $>2{,}000\times$, and 12-thread dispatch degrades $B=1$ by $3.1\times$--$3.6\times$ ($44.5$--$49.9$\,ms/rec), crossing over only near $B=1024$.
+\end{itemize}
+
+\section*{3. Point-by-Point Response to Reviewer \#4}
+
+\revcomment{Reviewer \#4, Point 1}{``The accuracy differences in Table I are smaller than their standard error and come from a single seed. A McNemar test on paired predictions and several seeds are needed even for an equivalence claim.''}
+
+\textbf{Response:} All primary models were replicated across \textbf{five seeds} (\{42, 123, 456, 789, 2024\}) with paired exact two-sided McNemar tests (\texttt{n10}: Baseline-only correct; \texttt{n01}: Candidate-only correct), paired across-seed $t$-tests, and dual-level TOST at a benchmark-specific $\pm 0.25$ pp accuracy margin ($\approx 2.1\times$ binomial SE $= 0.117$ pp at $N=82{,}332$; explicitly framed as accuracy-only and not a universal practical standard) (\textbf{Table I, Sec.\ III-C, Sec.\ IV-A}):
+
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model vs.\ Baseline (87.06$\pm$0.05\%)} & \textbf{5-Seed Acc (\%)} & \textbf{$\Delta$Acc (pp)} & \textbf{Paired $t$-test $p$} & \textbf{McNemar $p<0.05$} & \textbf{Seed TOST} & \textbf{Per-Seed TOST} \\
+\midrule
+MI-97 (Confirmatory, 42/97) & 87.13$\pm$0.03 & +0.072 & 0.0988 & 2/5 (789, 2024) & \textbf{0.0030} & \textbf{5/5} ($\le 0.034$) \\
+RF-MDI-97 (Confirmatory, 42/97) & 87.16$\pm$0.03 & +0.100 & 0.0073 & 3/5 (42, 789, 2024) & \textbf{0.0008} & \textbf{5/5} ($\le 0.034$) \\
+Raw-MI-30 (CV 0.5pp, 30/170) & 87.02$\pm$0.05 & $-$0.038 & 0.2577 & 1/5 (456) & \textbf{0.0009} & \textbf{5/5} ($\le 0.015$) \\
+Raw-MI-35 (CV Red., 35/175) & 86.77$\pm$0.05 & $-$0.288 & 0.00012 & 5/5 (Cand $<$ Base) & 0.9396 & 0/5 \\
+Raw-MI-20 (CV Dense, 20/20) & 86.56$\pm$0.03 & $-$0.498 & 0.00014 & 5/5 (Cand $<$ Base) & 0.9990 & 0/5 \\
+Raw-RF-20 (Exploratory, 20/28) & 86.93$\pm$0.35 & $-$0.130 & 0.453 & 1/5 (2024: $4.4\times 10^{-19}$) & 0.215 & 4/5 \\
+Raw-MI-10 (Exploratory, 10/10) & 87.14$\pm$0.04 & +0.083 & 0.086 & 1/5 (2024: $0.041$) & \textbf{0.0052} & 3/5 (5/5 at $\pm 0.50$) \\
+Raw-MI-5 (Exploratory, 5/5) & 87.92$\pm$0.03 & +0.858 & $2.5\times 10^{-6}$ & 5/5 ($\le 4.5\times 10^{-14}$) & 1.000 & 0/5 \\
+\bottomrule
+\end{tabular}%
+}
+\end{center}
+\vspace{2pt}
+Per-seed discordant counts confirm every test: e.g., \texttt{MI-97} \texttt{n10/n01} = 620/666 (seed 42, $p=0.210$), 636/635 (123, $p=1.000$), 643/649 (456, $p=0.889$), 626/730 (789, $p=0.0051$), 576/716 (2024, $p=0.00011$); \texttt{RF-MDI-97} = 596/681 ($p=0.019$), 567/627 ($p=0.088$), 603/648 ($p=0.213$), 630/711 ($p=0.029$), 562/703 ($p=8.1\times 10^{-5}$); \texttt{Raw-MI-5} = 3377/4065, 3356/4004, 3343/4071, 3358/4073, 3308/4061 (all $p \le 4.5\times 10^{-14}$, Raw-MI-5 $>$ Baseline). Small shifts vs.\ the initial submission reflect moving from seed 42 alone (Baseline $87.09\%$, MI-97 $87.15\%$, RF-MDI-97 $87.19\%$, reproduced bit-for-bit) to 5-seed averages ($87.06\%, 87.13\%, 87.16\%$).
+
+\revcomment{Reviewer \#4, Point 2}{``Only one reduction level is tested, and both selectors keep all numerical features. A sweep over $k$ that removes raw fields is needed for the computation-aware framing.''}
+
+\textbf{Response:} We added (i) a \textbf{post-OHE column sweep} ($k \in \{5, 10, 15, 20, 30, 39, 60, 97, 194\}$ + Random Control, \textbf{Fig.\ 2(a)}), showing MI and RF-MDI keep 42/42 raw fields at $k=97$ and $k=60$ (dropping raw fields only at $k \le 39$) while outperforming Random Control ($57.42\%$ at $k=5$; $86.13\%$ at $k=97$, McNemar $p=1.3\times 10^{-37}$); (ii) a \textbf{pre-OHE raw-field sweep} ($r \in \{5, 10, 15, 20, 25, 30, 35, 42\}$ via Direct Raw MI and Grouped RF-MDI, \textbf{Fig.\ 2(b)}), exposing the sparse-CSR cliff at $r=20 \to 25$ when \texttt{proto} enters; and (iii) \textbf{strictly nested 3-fold training-only CV} with fold-internal MI ranking, showing training CV increases from $94.07\%$ ($r=5$) to $95.84\%$ ($r=42$) so compact exploratory operating points ($r=5, 10, 20$) are transparently distinguished from CV-selected subsets ($r=30, 35, 20$).
+
+\revcomment{Reviewer \#4, Point 3}{``The inference saving is the median of three runs with no variance. Please report mean and standard deviation over more repetitions, and per-record latency at realistic batch sizes, including single-record and small-batch settings typical of online detection.''}
+
+\textbf{Response:} We replaced the 3-run median benchmark with \textbf{coupled single-call} (\texttt{Prep} $+$ \texttt{Pure} $=$ \texttt{E2E}, zero inversions across 2,970 runs) \textbf{30-round randomized interleaved timing} reporting mean $\pm$ SD (ms/record) and paired $t$-tests across 9 configurations (including dense \texttt{Baseline-194} and \texttt{MI-97}) and 11 regimes (\texttt{n\_jobs}=1: $B \in \{1, 16, 64, 256, 1024\}$; \texttt{n\_jobs}=$-1$: $B \in \{1, 16, 64, 256, 1024, 82{,}332\}$) (\textbf{Sec.\ III-C, Sec.\ IV-C, Fig.\ 3, Table III}):
+\begin{itemize}[leftmargin=16pt,itemsep=1pt]
+  \item \textbf{Retraction of 3-run $15.0\%$ post-OHE sparse claim:} Over 30 coupled rounds at $B=82{,}332$, sparse \texttt{MI-97} ($+4.7\%, p=0.025$) and \texttt{RF-MDI-97} ($+2.6\%, p=0.23$) give no speedup over sparse Baseline ($0.00588\pm 0.00074$\,ms/rec). Dense \texttt{MI-97} cuts dense Baseline ($0.00658$\,ms/rec) by $-22.7\%$ ($-13.5\%$ vs.\ sparse) at 82k via cache locality, with zero online gain at $B=1$.
+  \item \textbf{Online ($B=1$) and Micro-Batch ($B=16$--$1024$) Serving:} Single-record serving ($B=1$, 1 thread) takes $15.65\pm 0.45$\,ms/rec for sparse Baseline ($14.45\pm 0.89$\,ms/rec dense); 12 threads slow $B=1$ to $44.5$--$49.9$\,ms/rec ($3.1\times$--$3.6\times$ penalty). \texttt{PostOHE-MI-5} gives zero gain at $B=1$ ($+0.7\%, p=0.63$), while pre-OHE \texttt{Raw-MI-5} achieves coupled E2E reductions across every batch size: $-21.5\%$ ($-14.9\%$ dense) at $B=1$, $-24.2\%$ ($-18.6\%$) at $B=16$, $-23.9\%$ ($-16.0\%$) at $B=64$, $-39.8\%$ ($-27.6\%$) at $B=256$, $-41.1\%$ ($-25.0\%$) at $B=1024$, and $-68.6\%$ ($-71.9\%$ dense) at $B=82{,}332$ (all $p \le 3.5\times 10^{-7}$).
+\end{itemize}
+
+\revcomment{Reviewer \#4, Point 4}{``The Conclusion states that the models generalize effectively to unseen patterns, which Sec.\ IV-D explicitly does not claim. Please align the two, and describe the 15.0\% saving as a batch-level inference result.''}
+
+\textbf{Response:} Both issues are resolved across the Abstract, Sec.\ IV-E, and Sec.\ V (\textit{Limitations and Conclusion}): (1) Removed ``generalize effectively'' everywhere; Sec.\ V now aligns strictly with Sec.\ IV-E (\textit{``retain $88.16\%$--$88.66\%$ $F_1$ on 73,791 unmatched test records—describing benchmark overlap rather than cross-network generalization—and isolate 526 conflicting-label records''}); and (2) replaced the retracted 3-run $15.0\%$ real-time claim with exact regime-qualified coupled 30-round results distinguishing batch-level vs.\ online single-record latency.
+
+\end{document}
